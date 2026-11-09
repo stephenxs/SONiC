@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="820" viewBox="0 0 1320 820" role="img" aria-labelledby="title desc">
+<title id="title">Ownership and source dependencies</title>
+<desc id="desc">Common and NVIDIA source modules are grouped by repository. The vendor entry links the common bindings and native implementation into one NVIDIA wheel.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
+<style>text {font-family:Arial,Helvetica,sans-serif;fill:#0F172A;}.edge {fill:none;stroke:#475569;stroke-width:2;marker-end:url(#arrow);}</style>
+<rect width="1320" height="820" fill="#F8FAFC"/>
+<text x="660.0" y="37" text-anchor="middle" font-size="24" font-weight="700"><tspan x="660.0" dy="0">Ownership and source dependencies</tspan></text>
+<rect x="40" y="75" width="590" height="515" rx="22" fill="#E8EDF3" stroke="#94A3B8" stroke-width="1.5"/>
+<text x="60" y="105" text-anchor="start" font-size="19" font-weight="700"><tspan x="60" dy="0">sonic-platform-common repository</tspan></text>
+<rect x="690" y="75" width="590" height="515" rx="22" fill="#E8EDF3" stroke="#94A3B8" stroke-width="1.5"/>
+<text x="710" y="105" text-anchor="start" font-size="19" font-weight="700"><tspan x="710" dy="0">sonic-buildimage: platform/mellanox/</tspan></text>
+<rect x="60" y="145" width="550" height="120" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+<text x="335.0" y="197.29999999999998" text-anchor="middle" font-size="22"><tspan x="335.0" dy="0">NEW: platform-pybindings</tspan><tspan x="335.0" dy="30.799999999999997">Shared PyO3 binding crate</tspan></text>
+<rect x="710" y="145" width="550" height="120" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+<text x="985.0" y="197.29999999999998" text-anchor="middle" font-size="22"><tspan x="985.0" dy="0">NEW: mlnx-platform-api-pyo3</tspan><tspan x="985.0" dy="30.799999999999997">Vendor entry / ObjectFactory adapter</tspan></text>
+<polyline class="edge" points="710,205 610,205"/>
+<text x="660" y="190" text-anchor="middle" font-size="15"><tspan x="660" dy="0">links</tspan></text>
+<rect x="60" y="335" width="550" height="120" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2"/>
+<text x="335.0" y="372.95000000000005" text-anchor="middle" font-size="21"><tspan x="335.0" dy="0">EXTEND: platform-base</tspan><tspan x="335.0" dy="29.4">Native object contract, defaults</tspan><tspan x="335.0" dy="29.4">and factory access</tspan></text>
+<polyline class="edge" points="335,265 335,335"/>
+<text x="395" y="306" text-anchor="middle" font-size="15"><tspan x="395" dy="0">depends on</tspan></text>
+<rect x="710" y="335" width="550" height="120" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2"/>
+<text x="985.0" y="372.95000000000005" text-anchor="middle" font-size="21"><tspan x="985.0" dy="0">EXISTING: mlnx-platform-api-rs</tspan><tspan x="985.0" dy="29.4">NVIDIA Rust implementation</tspan><tspan x="985.0" dy="29.4">of platform API</tspan></text>
+<polyline class="edge" points="985,265 985,335"/>
+<text x="1015" y="306" text-anchor="middle" font-size="15"><tspan x="1015" dy="0">links</tspan></text>
+<polyline class="edge" points="710,395 610,395"/>
+<text x="660" y="380" text-anchor="middle" font-size="15"><tspan x="660" dy="0">uses</tspan></text>
+<rect x="710" y="495" width="550" height="70" rx="12" fill="#F1F5F9" stroke="#64748B" stroke-width="2"/>
+<text x="985.0" y="536.65" text-anchor="middle" font-size="19"><tspan x="985.0" dy="0">EXTEND: packaging / image integration rules</tspan></text>
+<text x="335" y="523" text-anchor="middle" font-size="19"><tspan x="335" dy="0">Common sources are reused</tspan><tspan x="335" dy="26.599999999999998">by the NVIDIA extension build.</tspan></text>
+<polyline class="edge" points="335,590 335,680"/>
+<polyline class="edge" points="985,590 985,680"/>
+<text x="660" y="644" text-anchor="middle" font-size="19"><tspan x="660" dy="0">Compile and assemble into one NVIDIA wheel</tspan></text>
+<rect x="40" y="680" width="1240" height="100" rx="12" fill="#F1F5F9" stroke="#64748B" stroke-width="2"/>
+<text x="660.0" y="722.65" text-anchor="middle" font-size="21"><tspan x="660.0" dy="0">NEW: compiled replacement mlnx_platform_api wheel</tspan><tspan x="660.0" dy="29.4">Shared PyO3 bindings + common Rust defaults + NVIDIA native code + vendor entry</tspan></text>
+</svg>

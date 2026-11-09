@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="215" viewBox="0 0 1320 215" role="img" aria-labelledby="title desc">
+<title id="title">Architecture color legend</title>
+<desc id="desc">Colors identify language or infrastructure; labels identify implementation scope.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
+<style>text {font-family:Arial,Helvetica,sans-serif;fill:#0F172A;}.edge {fill:none;stroke:#475569;stroke-width:2;marker-end:url(#arrow);}</style>
+<rect width="1320" height="215" fill="#F8FAFC"/>
+<text x="660.0" y="37" text-anchor="middle" font-size="24" font-weight="700"><tspan x="660.0" dy="0">Architecture color legend</tspan></text>
+<rect x="40" y="65" width="280" height="85" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2"/>
+<text x="180.0" y="113.8" text-anchor="middle" font-size="18"><tspan x="180.0" dy="0">Rust code</tspan></text>
+<rect x="360" y="65" width="280" height="85" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+<text x="500.0" y="101.2" text-anchor="middle" font-size="18"><tspan x="500.0" dy="0">PyO3 binding code</tspan><tspan x="500.0" dy="25.2">Written in Rust</tspan></text>
+<rect x="680" y="65" width="280" height="85" rx="12" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/>
+<text x="820.0" y="101.2" text-anchor="middle" font-size="18"><tspan x="820.0" dy="0">Python code /</tspan><tspan x="820.0" dy="25.2">Python runtime values</tspan></text>
+<rect x="1000" y="65" width="280" height="85" rx="12" fill="#F1F5F9" stroke="#64748B" stroke-width="2"/>
+<text x="1140.0" y="101.2" text-anchor="middle" font-size="18"><tspan x="1140.0" dy="0">Infrastructure / packaging /</tspan><tspan x="1140.0" dy="25.2">external services</tspan></text>
+<text x="660" y="187" text-anchor="middle" font-size="18"><tspan x="660" dy="0">Scope labels: NEW · EXTEND · EXISTING · SHARED</tspan></text>
+</svg>
