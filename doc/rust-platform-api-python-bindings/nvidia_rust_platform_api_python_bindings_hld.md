@@ -199,7 +199,7 @@ The existing vendor crate exposes `Platform = BaseFacade` and `open()`, which se
 
 #### Command initialization and runtime: `psuutil status`
 
-The following diagrams use [sonic-utilities `psuutil status`][PSUCLI]. The command imports `sonic_platform`, constructs `Platform().get_chassis()`, enumerates `get_all_psus()` and reads each PSU's properties. The NVIDIA-override example follows a present PSU through `get_voltage()`; the complete command also reads model, serial, status and other fields. A companion common-default example uses an inherited operation on the same kind of PSU wrapper. Each diagram shows one command process and uses the shared language colors. Numbered arrows describe execution and return order, following the composition of the [ASIC/SDK health-event architecture example][SDK-ARCH].
+The following diagrams use [sonic-utilities `psuutil status`][PSUCLI]. The command imports `sonic_platform`, constructs `Platform().get_chassis()`, enumerates `get_all_psus()` and reads each PSU's properties. The NVIDIA-override example follows a present PSU through `get_voltage()`; the complete command also reads model, serial, status and other fields. A companion common-default example uses an inherited operation on the same kind of PSU wrapper. Each diagram shows one command process and uses the shared language colors.
 
 ##### Import and object initialization
 
@@ -1002,4 +1002,3 @@ The common-only Python interface is reached when the workflows in D.2–D.3 use 
 [NV-MGMT-THERMAL]: ../../../sonic-mgmt/tests/common/helpers/mellanox_thermal_control_test_helper.py
 
 [PSUCLI]: ../../../src/sonic-utilities/psuutil/main.py
-[SDK-ARCH]: https://github.com/sonic-net/SONiC/blob/master/doc/handle-ASIC-SDK-health-event/handle-ASIC-SDK-health-event-images/archchart.png
