@@ -39,10 +39,27 @@
 | 0.11 | 2026-11-07 | Split the runtime overview into legend, NVIDIA and other-vendor pictures; clarified parallel consumers, extension containment, shared native access and infrastructure ownership. |
 | 0.12 | 2026-11-09 | Aligned the implementation baseline, typed delegates, standard CPython method binding and single NVIDIA constructor catalog with the simplified implementation; clarified retained lifecycle machinery and compatibility tests. |
 | 0.13 | 2026-11-09 | Redrew runtime and ownership overviews as PMON-style layered SVG diagrams with parallel consumers, explicit module relationships and the shared language colors. |
+| 0.14 | 2026-11-09 | Explained factory, object, trait, value, identity and MRO terminology through source ownership and numbered sonic-utilities initialization/runtime diagrams. |
+| 0.15 | 2026-11-10 | Added the three Rust conversion phases to Scope and explained platform API, provider, binding and object terminology with caller-oriented examples. |
+| 0.16 | 2026-11-10 | Simplified architecture labels, identified binding repositories, and consolidated native override/default dispatch into matching runtime-flow diagrams. |
 
 **Status:** proposed design. Proposed names are identified below. The document follows [the repository HLD template](../hld_template.md).
 
 ### Scope
+
+#### Rust conversion background
+
+The Rust conversion has three phases. The phases describe the migration path for a platform; vendors can progress at different speeds and may continue using a Python implementation of the platform API.
+
+| Phase | Change | Platform API call path |
+|---|---|---|
+| **1. Convert platform daemons to Rust** | Rust daemons use a common Rust platform API interface backed by the vendor's existing Python implementation. PyO3 provides the bridge to that implementation. | Rust platform daemon → Rust API/provider → PyO3 bridge → Python implementation of the platform API. |
+| **2. Convert the platform API to Rust** | The vendor implements its platform API in Rust. Rust daemons use the native Rust provider. | Rust platform daemon → Rust API/provider → Rust implementation of the platform API. |
+| **3. Retire the Python implementation of the platform API** | Expose the Rust implementation through Python-compatible PyO3 bindings so Python CLI, sonic-mgmt and other supported consumers can continue using the platform API. Rust daemons continue using the native Rust path. | Python consumer → Python platform API interface implemented with PyO3 → Rust implementation of the platform API. |
+
+**This HLD addresses phase 3 for NVIDIA.** It preserves the Python platform API interface while retiring NVIDIA's Python implementation of that API. The phase-1 bridge continues supporting vendors that retain a Python implementation.
+
+#### Scope of this design
 
 Provide a Python-compatible entry point to NVIDIA's Rust implementation of the platform API so existing Python CLI, platform API tests and other supported consumers can continue using `sonic_platform` after NVIDIA's Python implementation of the platform API is removed.
 
@@ -60,21 +77,27 @@ Other vendors may retain their Python implementation and existing platform packa
 
 | Term | Meaning |
 |---|---|
-| Python implementation of the platform API | The existing NVIDIA package under `platform/mellanox/mlnx-platform-api/`, exporting `sonic_platform` through Python classes and methods. |
-| Rust implementation of the platform API | The NVIDIA native implementation, together with the common Rust base/default behavior it uses. The binding design assumes full NVIDIA API functionality is available here. |
-| Native core | The common and vendor Rust implementation of the platform API. |
-| Python contract | Existing import paths, classes, constructors, methods, signatures, constants, return values, exceptions, identity and supported extension behavior. |
-| PyO3 | Rust library for exposing Python extension modules and interacting with CPython. |
-| Rust-to-Python bridge | Existing shared infrastructure in #768: Rust consumer → `platform-provider` using `pyo3` → `platform-pyo3` → generated Python facade → vendor's Python implementation of the platform API. It embeds CPython so Rust consumers can use vendors that retain a Python implementation of the platform API. |
-| Python-to-Rust bindings | The new direction implemented by this design: Python CLI/tests → Python-visible PyO3 objects → Rust implementation of the platform API. |
-| Native object | A platform/device object or handle owned by Rust. Its lifetime and identity are distinct from those of a CPython wrapper. |
-| Generated native object trait (`PyObject`) | The internal Rust trait generated in the common native layer. Rust platform objects implement its operations and base-default dispatch. Despite its name, it is not a CPython object or PyO3's `PyObject` type. The inspected trait's coverage limitations are recorded in Appendix A. |
-| Native value representation (`PyVal`) | An internal Rust value abstraction representing results such as numbers, strings, booleans, `None`, lists, dictionaries or references to native objects. The PyO3 bindings convert it into the appropriate CPython value or cached object wrapper. |
-| Python wrapper | A CPython-visible object retaining a reference to a native object and implementing the Python contract. |
-| Flat facade | Batched records/actions used by Rust consumers in #768; distinct from the object API used by Python CLI/tests. |
-| Object key | Stable identity including parent path and device instance/generation, used to identify the target of an operation. |
-| MRO | Python method resolution order. |
-| ABI | Binary interface, including the CPython version/architecture supported by a wheel. |
+| Python implementation of the platform API | Platform behavior written in Python: for example, a Python `Psu` class reads the PSU voltage and returns it to its caller. NVIDIA's existing implementation is under `platform/mellanox/mlnx-platform-api/`. |
+| Rust implementation of the platform API | The same platform behavior written in Rust. NVIDIA's Rust device classes supply platform-specific behavior and reuse common Rust base/default behavior. This design assumes the complete required functionality is available in Rust; Appendix A tracks the remaining work. |
+| Native core | A short name for the Rust implementation as a whole: common Rust defaults/services plus NVIDIA's Rust platform code. For example, the native core owns the PSU voltage read and scaling logic. |
+| Python contract | Everything existing Python callers expect from the platform API: import paths, classes, arguments, return values, exceptions and object behavior. For example, `Platform().get_chassis()` still returns a chassis object with the expected methods. |
+| PyO3 | The Rust library used to connect Rust code with Python. It supports both directions needed by the migration: Rust daemons calling a Python implementation in phase 1, and Python CLI/tests calling a Rust implementation in phase 3. |
+| CPython | The Python interpreter used by the existing CLI and tests. It loads the compiled PyO3 extension and manages its Python-visible objects. |
+| Rust-to-Python bridge | The phase-1 adapter that lets a Rust daemon use a vendor's Python platform API. The call path is Rust consumer → `platform-provider` → `platform-pyo3` → generated Python facade → vendor Python implementation. The Rust process runs a Python interpreter for these calls. |
+| Python-to-Rust bindings | The phase-3 adapter described by this HLD. Python CLI/tests call familiar `sonic_platform` classes and methods; the PyO3 bindings forward those calls to the Rust implementation and convert the results back to Python. |
+| Flat facade | The common platform API surface used by Rust daemons. Together with the provider, it lets the same daemon code reach either a Rust implementation or a Python implementation through the bridge, according to the provider configured for the vendor/image. It presents batched device records and actions, such as PSU records, rather than the nested Python object calls used by CLI/tests. |
+| Platform provider | The selection and initialization code behind the Rust daemon API. It opens either the vendor's native Rust implementation or the PyO3 bridge to its Python implementation. The vendor's Rust implementation is selected at build time; the configured provider selects the call path at runtime. |
+| ObjectFactory | The construction contract used by shared bindings to obtain a vendor's Rust objects. Think of it as asking the vendor to supply a chassis or another device. `platform-pybindings` defines this contract; NVIDIA supplies its implementation, `NvidiaFactory`, in the vendor extension entry crate. |
+| Native object | A device object implemented in Rust, such as a Rust `Psu` instance holding its device state and implementing its operations. The Python caller sees a wrapper around this object. |
+| Generated native object trait (`PyObject`) | The generated Rust list of operations that native device objects implement, such as `get_voltage()`, with common defaults where applicable. A Rust trait is an interface describing supported operations. Here `PyObject` names this internal Rust interface; the Python-visible object is the wrapper. Appendix A records remaining coverage work. |
+| Native value representation (`PyVal`) | The Rust-side container for values passed through the native object API: for example, `PyVal::Float(12.0)` for a voltage or an object reference for a PSU. Shared bindings convert these into Python numbers, lists, dictionaries, `None` or device wrappers. Native errors use a separate result/error path. |
+| Python wrapper | The object a Python caller sees, such as the `psu` in `psu.get_voltage()`. It is implemented in Rust/PyO3, retains the underlying Rust PSU object, and exposes the expected Python methods. |
+| Handle | The wrapper's retained reference to its Rust device, together with the context needed to use it safely. It keeps shared ownership of the native object, retains parent references, checks that the device is still valid, and invokes its Rust methods. The shared Rust reference is represented by `Arc`. |
+| Registry | The bindings' object cache and related state. It remembers which Python wrapper represents each Rust device, so seeing the same PSU again returns the same wrapper. It also tracks collections and whether retained device references are still valid. |
+| Object key | The identity tag used to find a native instance in the registry. The current bindings derive it from the retained Rust object's `Arc` identity. Repeated observations of the same object reuse its wrapper; parent/collection context and liveness tracking distinguish removed and replacement instances. |
+| MRO | Python method resolution order: how Python searches a class and then its bases to find a method. For example, it finds the Python-visible `get_voltage()` binding on a PSU wrapper. The binding then uses Rust trait dispatch to select the NVIDIA implementation or a common Rust default. |
+| GIL | CPython's global interpreter lock, which protects Python interpreter state. The shared handle releases it while invoking native platform operations, then reacquires it to return Python values. |
+| ABI | The binary compatibility requirements for a compiled package, including its CPython version and CPU architecture. The platform wheel must match the interpreter and architecture used by its consumers. |
 
 ### Overview
 
@@ -88,7 +111,7 @@ Three interfaces must be distinguished:
 2. The generated flat API in #768, which serves Rust consumers through records, actions and device keys.
 3. The native common/vendor object implementation introduced by #780/#30232.
 
-The existing `platform-pyo3` bridge implements **Rust → existing Python vendor API**. This HLD adds the complementary **Python → native Rust** direction. The Python bindings preserve the original object hierarchy and complete API coverage.
+The phase-1 `platform-pyo3` bridge implements **Rust → existing Python vendor API**. This HLD adds the complementary **Python → native Rust** direction. The Python bindings preserve the original object hierarchy and complete API coverage.
 
 #### Implementation baseline
 
@@ -111,7 +134,7 @@ These revisions include the simplified binding infrastructure. Appendix A define
 |---|---|---|
 | Short term: preserve the Python API with PyO3 over Rust | Selected | CLI and sonic-mgmt use the existing platform interface. Hardware/default behavior is maintained in Rust, with shared bindings and a small vendor entry module. |
 | Python CLI explicitly selects Python/Rust providers or moves to a new caller-facing facade | Rejected | Provider language belongs inside the platform API package. This would add CLI changes and still need full Python compatibility for tests. |
-| Long term: gradually migrate the scoped Python CLI functionality to Rust | Outside scope | It can reuse Rust contracts and #768's bridge for Python vendors. Python tests continue using the compatible platform interface. |
+| Long term: gradually migrate the scoped Python CLI functionality to Rust | Outside scope | It can reuse Rust contracts and the phase-1 Rust-to-Python bridge for Python vendors. Python tests continue using the compatible platform interface. |
 
 ### Requirements
 
@@ -142,11 +165,11 @@ The legend applies to every HLD diagram, including sequence-diagram participant 
 
 ![Architecture color legend](architecture-diagrams/legend.svg)
 
-**Scope notation:** **NEW**, **EXTEND**, **EXISTING** and **SHARED** labels identify implementation scope or shared responsibility independently of color. The native core represents the complete Rust implementation assumed by the design.
+Repository names appear first in PyO3 module blocks. The native core represents the complete Rust implementation assumed by the design.
 
 ##### b. NVIDIA
 
-The three Python consumer blocks are peers: sonic-utilities, direct host helpers and the pmon API server each load the compiled platform package. The Rust platform daemons use the Rust facade/provider path.
+The three Python consumer blocks are peers: sonic-utilities, host Python tools and the pmon API server each load the compiled platform package. Host Python tools include platform startup/reporting scripts and sonic-mgmt snippets that import `sonic_platform` directly on the DUT host, such as the BMC helpers. These test snippets use the host package; the API server uses the package in pmon. The Rust platform daemons use the Rust facade/provider path.
 
 ![NVIDIA platform API runtime architecture](architecture-diagrams/nvidia-runtime.svg)
 
@@ -166,91 +189,45 @@ Vendors retaining Python keep their platform package and common Python base beha
 
 ![Ownership and source dependencies](architecture-diagrams/ownership.svg)
 
-The upper blocks group source modules by repository. The lower block shows the compiled wheel assembled from those modules; the vendor entry and native implementation depend on the common contract and bindings.
+The repository groups locate each term in its owning source module. Blue boxes implement the Python-facing binding machinery; green boxes contain native operations and values. **Native core** names the common and NVIDIA Rust implementation together. All these source modules are linked into the compiled NVIDIA extension wheel.
+
+`ObjectFactory` is the common construction contract; `NvidiaFactory` is its vendor implementation. A **native object** is an actual Rust device instance, such as a PSU. The generated **`PyObject` trait** defines its Rust operations and defaults. The binding layer retains that instance through a **Handle** and exposes a separate Python-visible wrapper. **`PyVal`** carries successful native values, including references to other native objects; native errors follow the separate result/error path.
 
 `platform-pybindings` is the shared Rust binding library; `mlnx-platform-api-pyo3` is NVIDIA's extension crate. The common binding crate depends on the common object contract. The vendor entry crate links common bindings and the vendor core and supplies the native factory. Build against the common contract revision selected by the image.
 
 The existing vendor crate exposes `Platform = BaseFacade` and `open()`, which serve the daemon facade. Add an explicit vendor object factory, proposed `open_objects(context)`, returning the complete Rust platform/chassis object graph and direct utility factories. Bind the native object graph directly. Existing daemon `open()` remains compatible and delegates to the same core construction where practical.
 
-#### Dispatch when NVIDIA implements the API
+#### Command initialization and runtime: `psuutil status`
 
-The same common Python-visible method is used whether a vendor overrides an operation or uses its base default. Common binding code exposes the method once; the vendor factory supplies the native object. Rust dispatch on that object selects the vendor override or common default.
+The following diagrams use [sonic-utilities `psuutil status`][PSUCLI]. The command imports `sonic_platform`, constructs `Platform().get_chassis()`, enumerates `get_all_psus()` and reads each PSU's properties. The NVIDIA-override example follows a present PSU through `get_voltage()`; the complete command also reads model, serial, status and other fields. A companion common-default example uses an inherited operation on the same kind of PSU wrapper. Each diagram shows one command process and uses the shared language colors. Numbered arrows describe execution and return order, following the composition of the [ASIC/SDK health-event architecture example][SDK-ARCH].
 
-This example uses `Psu.get_voltage()`, which NVIDIA implements in Rust. Repository labels show source ownership; all calls below execute in the caller's process.
+##### Import and object initialization
 
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":false,"background":"#F8FAFC","primaryColor":"#F1F5F9","primaryTextColor":"#0F172A","primaryBorderColor":"#64748B","secondaryColor":"#F1F5F9","tertiaryColor":"#F8FAFC","lineColor":"#475569","textColor":"#0F172A","mainBkg":"#F1F5F9","nodeBorder":"#64748B","clusterBkg":"#F8FAFC","clusterBorder":"#94A3B8","titleColor":"#0F172A","edgeLabelBackground":"#F8FAFC","actorBkg":"#F8FAFC","actorBorder":"#64748B","actorTextColor":"#0F172A","actorLineColor":"#64748B","signalColor":"#475569","signalTextColor":"#0F172A","labelBoxBkgColor":"#F8FAFC","labelTextColor":"#0F172A","noteBkgColor":"#F1F5F9","noteTextColor":"#0F172A","noteBorderColor":"#64748B"},"themeCSS":"& { background-color: #F8FAFC; }"}}%%
-flowchart TB
-    PY["Python CLI or platform API test<br/>psu.get_voltage()"]
-    subgraph COMMON["sonic-platform-common"]
-        WRAP["Rust/PyO3: shared Psu wrapper<br/>Expose get_voltage() and convert its result"]
-        CALL["Rust/PyO3: retained native handle<br/>Call object.get_voltage()"]
-    end
-    subgraph NVIDIA["NVIDIA implementation in sonic-buildimage"]
-        FACTORY["Rust: NVIDIA object factory<br/>Supply the native Psu object"]
-        OBJECT["Rust: NVIDIA Psu implements the common object trait"]
-        METHOD["Rust: NVIDIA get_voltage() override<br/>Existing voltage read and scaling behavior"]
-    end
-    PY --> WRAP
-    WRAP --> CALL
-    FACTORY -. supplies object at construction .-> OBJECT
-    CALL -->|"Rust virtual dispatch"| OBJECT
-    OBJECT --> METHOD
-    class PY pythonCode;
-    class WRAP,CALL rustBinding;
-    class FACTORY,OBJECT,METHOD rustCode;
-    classDef default fill:#F1F5F9,stroke:#64748B,color:#0F172A,stroke-width:2px;
-    classDef rustCode fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px;
-    classDef rustBinding fill:#DBEAFE,stroke:#2563EB,color:#0F172A,stroke-width:2px;
-    classDef pythonCode fill:#FEF3C7,stroke:#B45309,color:#0F172A,stroke-width:2px;
-    classDef pythonValue fill:#FEF3C7,stroke:#B45309,color:#0F172A,stroke-width:2px;
-    classDef neutral fill:#F1F5F9,stroke:#64748B,color:#0F172A,stroke-width:2px;
-    linkStyle default stroke:#475569,stroke-width:2px;
-```
+![psuutil import and object initialization](architecture-diagrams/command-initialization.svg)
 
-The shared wrapper invokes NVIDIA's override and converts its result or error into the corresponding Python value or exception. I/O errors propagate to the caller; the override remains the selected implementation.
+Import loads NVIDIA's compiled module entry. It supplies `NvidiaFactory` to the common binding installer and registers Python-visible modules, classes and their inheritance relationships. The native constructor catalog supplies concrete class metadata. Class registration establishes the Python types; `Platform()` subsequently calls the registered factory to obtain the native chassis. Children such as PSU objects can be created lazily when requested.
 
-#### Dispatch when NVIDIA uses the common base implementation
+The shared constructor creates a `Registry`, wraps the returned native object and retains its `Arc` in a `Handle`. `Platform.get_chassis()` returns the Python-visible chassis wrapper. Collection conversion applies the same wrapping and identity rules to the PSU objects returned by `get_all_psus()`.
 
-An API inherited from the common base remains exposed through the same bindings. Rust uses the native object's common trait/default behavior and constructor-initialized state.
+##### Runtime method invocation and result conversion when NVIDIA implements the API
 
-The concrete example below is an instance call to the inherited `get_status_master_led()` operation. NVIDIA's native PSU constructor initializes common PSU base state, and the common Rust implementation reads the applicable class/base LED state. The Python API's calling convention and class state remain part of the binding contract. This example is separate from NVIDIA's overridden per-PSU `get_status_led()`.
+![psuutil voltage read through shared bindings and the native core](architecture-diagrams/command-runtime.svg)
 
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":false,"background":"#F8FAFC","primaryColor":"#F1F5F9","primaryTextColor":"#0F172A","primaryBorderColor":"#64748B","secondaryColor":"#F1F5F9","tertiaryColor":"#F8FAFC","lineColor":"#475569","textColor":"#0F172A","mainBkg":"#F1F5F9","nodeBorder":"#64748B","clusterBkg":"#F8FAFC","clusterBorder":"#94A3B8","titleColor":"#0F172A","edgeLabelBackground":"#F8FAFC","actorBkg":"#F8FAFC","actorBorder":"#64748B","actorTextColor":"#0F172A","actorLineColor":"#64748B","signalColor":"#475569","signalTextColor":"#0F172A","labelBoxBkgColor":"#F8FAFC","labelTextColor":"#0F172A","noteBkgColor":"#F1F5F9","noteTextColor":"#0F172A","noteBorderColor":"#64748B"},"themeCSS":"& { background-color: #F8FAFC; }"}}%%
-flowchart TB
-    PY["Python CLI or platform API test<br/>psu.get_status_master_led()"]
-    subgraph COMMON["sonic-platform-common"]
-        WRAP["Rust/PyO3: shared Psu wrapper<br/>Expose inherited method and convert its result"]
-        CALL["Rust/PyO3: retained native handle<br/>Call object.get_status_master_led()"]
-        DEFAULT["Rust: common object trait/default dispatch<br/>Select PsuBase behavior"]
-        BODY["Rust: common PSU base method<br/>Read initialized class/base LED state"]
-        STATE["Rust: common PSU base state"]
-    end
-    subgraph NVIDIA["NVIDIA implementation in sonic-buildimage"]
-        OBJECT["Rust: native NVIDIA Psu object<br/>No override of this method"]
-        INIT["Rust: NVIDIA PSU constructor<br/>Initialize the common PSU base state"]
-    end
-    PY --> WRAP
-    WRAP --> CALL
-    CALL --> OBJECT
-    OBJECT -->|"Use inherited Rust default"| DEFAULT
-    DEFAULT --> BODY
-    BODY --> STATE
-    INIT -. initialization .-> STATE
-    class PY pythonCode;
-    class WRAP,CALL rustBinding;
-    class OBJECT,INIT,DEFAULT,BODY,STATE rustCode;
-    classDef default fill:#F1F5F9,stroke:#64748B,color:#0F172A,stroke-width:2px;
-    classDef rustCode fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px;
-    classDef rustBinding fill:#DBEAFE,stroke:#2563EB,color:#0F172A,stroke-width:2px;
-    classDef pythonCode fill:#FEF3C7,stroke:#B45309,color:#0F172A,stroke-width:2px;
-    classDef pythonValue fill:#FEF3C7,stroke:#B45309,color:#0F172A,stroke-width:2px;
-    classDef neutral fill:#F1F5F9,stroke:#64748B,color:#0F172A,stroke-width:2px;
-    linkStyle default stroke:#475569,stroke-width:2px;
-```
+CPython uses the wrapper's **MRO** to find the Python-visible `get_voltage` method. The generated binding delegates through `Handle::call` to the typed native operation, `object.get_voltage()`. The handle validates liveness and synchronizes retained state, then releases the GIL during native invocation. Rust trait dispatch selects the NVIDIA override for this operation. Operations using common behavior select the corresponding Rust default through the same native contract.
 
-An unsupported inherited operation preserves its established empty/default/exception behavior. The existing component-collection object chart below illustrates a second kind of inherited behavior: methods depend on initialized collection state and stable child wrappers.
+The NVIDIA PSU implementation reads its existing power-good/voltage inputs and scales the reading to volts. It returns `PyVal::Float(...)` or `PyVal::None` for the voltage result. Shared conversion returns a Python `float` or `None`, and the CLI formats its table. Native errors are converted into the corresponding Python exceptions. `PyVal` is an internal Rust value representation; the CLI receives ordinary Python values.
+
+The **object key** and **Registry** support the flow by preserving object identity. Repeated observations of one native PSU reuse its wrapper. Object-valued results pass through this cache; a scalar voltage result uses scalar conversion. The current registry derives the instance key from the retained native `Arc`; collection keys also include the owner and static collection name. Parent retention and liveness tracking preserve valid ownership and reject operations on removed instances. Generated delegates call typed Rust operations; object keys identify instances and MRO resolves Python attributes.
+
+##### Runtime method invocation and result conversion when NVIDIA uses the common base implementation
+
+![Inherited PSU operation through shared bindings and the common Rust default](architecture-diagrams/command-runtime-common-default.svg)
+
+This companion example invokes `psu.get_status_master_led()`, an operation inherited from the common PSU base. It illustrates a separate platform API call using the initialized object graph; it is not an additional call made by `psuutil status`. The Python API supports the instance-call form of this class method, and its class/base LED state remains part of the compatibility contract. NVIDIA's overridden per-PSU `get_status_led()` is a separate operation.
+
+The wrapper lookup, generated delegate, handle validation and conversion follow the same path as the voltage example. The native NVIDIA PSU object inherits the common Rust operation. Rust trait/default dispatch selects the common implementation, which reads the initialized class/base LED state and returns a `PyVal::Str` color value. Shared conversion returns a Python string. This call uses retained state rather than reading a hardware voltage input.
+
+An unsupported inherited operation preserves its established empty/default/exception behavior. The component-collection object chart in High-Level Design illustrates another inherited case: common methods depend on initialized collections and stable child wrappers. Appendix A tracks the native coverage required for the complete binding surface.
 
 #### When the NVIDIA PyO3 bindings are called
 
@@ -266,35 +243,6 @@ The NVIDIA extension registers its native factory and concrete classes. Common b
 `ObjectFactory` is defined in common and implemented manually by NVIDIA as `NvidiaFactory`. Its `chassis()`, `eeprom()`, `pcie()` and constructor adapters call the corresponding native entry points. This small adapter remains required for the common API after NVIDIA-specific Python helper exports are retired.
 
 Native implementation changes that preserve these entry points and the shared method contract reuse the same bindings. Constructor/interface changes require updating the factory adapter or maintained contract/template inputs as applicable. Rebuild the binary wheel whenever its linked Rust implementation changes.
-
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":false,"background":"#F8FAFC","primaryColor":"#F1F5F9","primaryTextColor":"#0F172A","primaryBorderColor":"#64748B","secondaryColor":"#F1F5F9","tertiaryColor":"#F8FAFC","lineColor":"#475569","textColor":"#0F172A","mainBkg":"#F1F5F9","nodeBorder":"#64748B","clusterBkg":"#F8FAFC","clusterBorder":"#94A3B8","titleColor":"#0F172A","edgeLabelBackground":"#F8FAFC","actorBkg":"#F8FAFC","actorBorder":"#64748B","actorTextColor":"#0F172A","actorLineColor":"#64748B","signalColor":"#475569","signalTextColor":"#0F172A","labelBoxBkgColor":"#F8FAFC","labelTextColor":"#0F172A","noteBkgColor":"#F1F5F9","noteTextColor":"#0F172A","noteBorderColor":"#64748B"},"themeCSS":"& { background-color: #F8FAFC; }"}}%%
-flowchart TB
-    PY["Python caller<br/>Platform().get_chassis()"]
-    subgraph COMMON["sonic-platform-common"]
-        BIND["Shared PyO3 platform binding<br/>Use the registered ObjectFactory"]
-        WRAP["Shared PyO3 wrapper registry<br/>Retain the native chassis object"]
-    end
-    subgraph NVIDIA["sonic-buildimage: NVIDIA platform"]
-        ENTRY["NVIDIA PyO3 module initializer<br/>Register NvidiaFactory and concrete classes"]
-        FACTORY["NVIDIA ObjectFactory implementation<br/>chassis()"]
-        NATIVE["NVIDIA native Rust constructor<br/>open_objects()"]
-    end
-    ENTRY -. registers factory .-> BIND
-    PY --> BIND
-    BIND --> FACTORY
-    FACTORY --> NATIVE
-    NATIVE -->|"Native object handle"| WRAP
-    WRAP -->|"Python-visible chassis"| PY
-    classDef default fill:#F1F5F9,stroke:#64748B,color:#0F172A,stroke-width:2px;
-    classDef rustCode fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px;
-    classDef rustBinding fill:#DBEAFE,stroke:#2563EB,color:#0F172A,stroke-width:2px;
-    classDef pythonCode fill:#FEF3C7,stroke:#B45309,color:#0F172A,stroke-width:2px;
-    class PY pythonCode;
-    class ENTRY,BIND,FACTORY,WRAP rustBinding;
-    class NATIVE rustCode;
-    linkStyle default stroke:#475569,stroke-width:2px;
-```
 
 Appendix D identifies transitional helper exports and the consumers to migrate before removing them. Their migration is separate from the factory and class registration required for standard platform API objects.
 
@@ -1052,3 +1000,6 @@ The common-only Python interface is reached when the workflows in D.2–D.3 use 
 [NV-PENDING-FW]: ../../../platform/mellanox/install-pending-fw.py
 [NV-MGMT-LOG]: ../../../sonic-mgmt/tests/common/plugins/loganalyzer/bug_handler_helper.py
 [NV-MGMT-THERMAL]: ../../../sonic-mgmt/tests/common/helpers/mellanox_thermal_control_test_helper.py
+
+[PSUCLI]: ../../../src/sonic-utilities/psuutil/main.py
+[SDK-ARCH]: https://github.com/sonic-net/SONiC/blob/master/doc/handle-ASIC-SDK-health-event/handle-ASIC-SDK-health-event-images/archchart.png
