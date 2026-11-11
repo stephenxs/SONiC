@@ -28,7 +28,7 @@
 <tspan x="270.0" dy="0">Standard Python sonic_platform</tspan>
 <tspan x="270.0" dy="29.4">interface</tspan>
 </text>
-<rect x="580" y="240" width="460" height="95" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2" />
+<rect x="580" y="240" width="460" height="95" rx="12" fill="#F3E8FF" stroke="#9333EA" stroke-width="2" />
 <text x="810.0" y="266.5" text-anchor="middle" font-size="20">
 <tspan x="810.0" dy="0">sonic-platform-common</tspan>
 <tspan x="810.0" dy="28.0">Rust-to-Python</tspan>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="384" viewBox="0 0 560 384" role="img" aria-labelledby="title desc">
+<title id="title">Phase 2 — Convert the platform API</title>
+<desc id="desc">The daemon provider supports Python-based vendors through the PyO3 bridge and Rust-based platforms through their native platform API. The latter retain their Python implementation for sonic-utilities during phase 2.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="#475569" />
+</marker>
+</defs>
+<style>text {font-family:Arial,Helvetica,sans-serif;fill:#0F172A;}</style>
+<rect width="560" height="384" fill="#F8FAFC" />
+<text x="280" y="24" text-anchor="middle" font-size="15" font-weight="700">Phase 2 — Convert the platform API</text>
+<rect x="12" y="40" width="354" height="50" rx="8" fill="#DCFCE7" stroke="#15803D" stroke-width="1.5" />
+<text x="189.0" y="69.55" text-anchor="middle" font-size="13" font-weight="700">Application: Platform daemons</text>
+<rect x="376" y="40" width="172" height="50" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.5" />
+<text x="462.0" y="60.8" text-anchor="middle" font-size="12" font-weight="700">Application:</text>
+<text x="462.0" y="77.6" text-anchor="middle" font-size="12">sonic-utilities, etc.</text>
+<rect x="12" y="100" width="354" height="44" rx="8" fill="#DCFCE7" stroke="#15803D" stroke-width="1.5" />
+<text x="189.0" y="126.55" text-anchor="middle" font-size="13" font-weight="700">Rust API provider</text>
+<rect x="10" y="154" width="176" height="224" rx="10" fill="none" stroke="#94A3B8" stroke-width="1.25" />
+<rect x="194" y="154" width="356" height="224" rx="10" fill="none" stroke="#94A3B8" stroke-width="1.25" />
+<text x="98" y="168" text-anchor="middle" font-size="11" font-weight="700">Python-based platforms</text>
+<text x="372" y="168" text-anchor="middle" font-size="11" font-weight="700">Rust-based platforms</text>
+<rect x="18" y="180" width="160" height="50" rx="8" fill="#F3E8FF" stroke="#9333EA" stroke-width="1.5" />
+<text x="98.0" y="201.15" text-anchor="middle" font-size="11" font-weight="700">Platform API</text>
+<text x="98.0" y="216.55" text-anchor="middle" font-size="11">Rust interface via PyO3</text>
+<rect x="18" y="240" width="160" height="64" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.5" />
+<text x="98.0" y="260.45000000000005" text-anchor="middle" font-size="11" font-weight="700">Platform API</text>
+<text x="98.0" y="275.85" text-anchor="middle" font-size="11">Vendor implementation</text>
+<text x="98.0" y="291.25000000000006" text-anchor="middle" font-size="11">and base</text>
+<rect x="18" y="314" width="160" height="56" rx="8" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5" />
+<text x="98.0" y="330.45000000000005" text-anchor="middle" font-size="11" font-weight="700">Vendor-specific</text>
+<text x="98.0" y="345.85" text-anchor="middle" font-size="11">hardware interfaces</text>
+<text x="98.0" y="361.25000000000006" text-anchor="middle" font-size="11">sysfs, etc.</text>
+<rect x="202" y="314" width="340" height="56" rx="8" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5" />
+<text x="372.0" y="337.8" text-anchor="middle" font-size="12" font-weight="700">Vendor-specific hardware interfaces</text>
+<text x="372.0" y="354.6" text-anchor="middle" font-size="12">sysfs, ioctl, hw-management, etc.</text>
+<rect x="202" y="240" width="164" height="64" rx="8" fill="#DCFCE7" stroke="#15803D" stroke-width="1.5" />
+<text x="284.0" y="259.4" text-anchor="middle" font-size="12" font-weight="700">Platform API</text>
+<text x="284.0" y="276.2" text-anchor="middle" font-size="12">Vendor implementation</text>
+<text x="284.0" y="293.0" text-anchor="middle" font-size="12">and base</text>
+<rect x="378" y="240" width="164" height="64" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.5" />
+<text x="460.0" y="259.4" text-anchor="middle" font-size="12" font-weight="700">Platform API</text>
+<text x="460.0" y="276.2" text-anchor="middle" font-size="12">Vendor implementation</text>
+<text x="460.0" y="293.0" text-anchor="middle" font-size="12">and base</text>
+<path d="M 189 90 V 100" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)" />
+<path d="M 26 144 V 180" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)" />
+<path d="M 284 144 V 240" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)" />
+<path d="M 460 90 V 240" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)" />
+<path d="M 98 304 V 314" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)" />
+<path d="M 284 304 V 314" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)" />
+<path d="M 460 304 V 314" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)" />
+<path d="M 98 230 V 240" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#arrow)" />
+</svg>
