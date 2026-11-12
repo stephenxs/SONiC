@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1180" viewBox="0 0 1440 1180" role="img" aria-labelledby="title desc">
 <title id="title">Runtime method invocation — common Rust base implementation</title>
-<desc id="desc">The same wrapper and Handle dispatch an inherited PSU operation to the common Rust default and initialized state, then convert its PyVal result for the Python caller.</desc>
+<desc id="desc">The same wrapper and Handle dispatch an inherited PSU operation to the common Rust platform API implementation and initialized state, then convert its PyVal result for the Python caller.</desc>
 <defs>
 <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
 <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569" />

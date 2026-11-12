@@ -55,10 +55,10 @@
 <tspan x="1200.0" dy="26.599999999999998">get_voltage() vendor override</tspan>
 </text>
 <rect x="1030" y="560" width="340" height="125" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2" />
-<text x="1200.0" y="603.5999999999999" text-anchor="middle" font-size="18">
-<tspan x="1200.0" dy="0">Common Rust defaults / services</tspan>
-<tspan x="1200.0" dy="25.2">Other operations can use defaults</tspan>
-<tspan x="1200.0" dy="25.2">Selected by Rust trait dispatch</tspan>
+<text x="1200.0" y="603.5999999999999" text-anchor="middle" font-size="18.0">
+<tspan x="1200.0" dy="0">Common Rust platform API</tspan>
+<tspan x="1200.0" dy="25.2">implementation</tspan>
+<tspan x="1200.0" dy="25.2">Selected by trait dispatch</tspan>
 </text>
 <polyline class="edge" points="950,435 1030,435" />
 <text x="990" y="420" text-anchor="middle" font-size="15">

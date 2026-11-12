@@ -41,9 +41,9 @@
 <tspan x="720" dy="0">links</tspan>
 </text>
 <rect x="60" y="475" width="600" height="185" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2" />
-<text x="360.0" y="530.75" text-anchor="middle" font-size="21">
+<text x="360.0" y="530.75" text-anchor="middle" font-size="21.0">
 <tspan x="360.0" dy="0">platform-base — common Rust layer</tspan>
-<tspan x="360.0" dy="29.4">Generated PyObject trait: native operations / defaults</tspan>
+<tspan x="360.0" dy="29.4">Generated PyObject trait: trait dispatch</tspan>
 <tspan x="360.0" dy="29.4">PyVal: native result and object-reference values</tspan>
 <tspan x="360.0" dy="29.4">Generated Rust is a build output</tspan>
 </text>
@@ -73,8 +73,9 @@
 <tspan x="1080" dy="0">The vendor catalog supplies concrete class metadata.</tspan>
 </text>
 <rect x="40" y="770" width="1360" height="75" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2" />
-<text x="720.0" y="815.55" text-anchor="middle" font-size="23">
-<tspan x="720.0" dy="0">Native core = common Rust defaults / services + NVIDIA Rust implementation</tspan>
+<text x="720.0" y="800.15" text-anchor="middle" font-size="21">
+<tspan x="720.0" dy="0">Native core = Common Rust platform API implementation</tspan>
+<tspan x="720.0" dy="29.4">+ NVIDIA Rust implementation</tspan>
 </text>
 <text x="720" y="880" text-anchor="middle" font-size="19">
 <tspan x="720" dy="0">Compile all source modules above into the extension wheel.</tspan>
