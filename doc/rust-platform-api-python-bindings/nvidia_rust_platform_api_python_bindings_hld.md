@@ -52,39 +52,7 @@
 
 ### Scope
 
-#### Rust conversion background
-
-The Rust conversion has three phases. The phases describe the migration path for a platform; vendors can progress at different speeds and may continue using a Python implementation of the platform API.
-
-| Phase | Change | Platform API call path |
-|---|---|---|
-| **1. Convert platform daemons to Rust** | Rust daemons use a common Rust platform API interface backed by the vendor's existing Python implementation. PyO3 provides the bridge to that implementation. | Rust platform daemon → Rust API/provider → PyO3 bridge → Python implementation of the platform API. |
-| **2. Convert the platform API to Rust** | The vendor implements its platform API in Rust. Rust daemons use the native Rust provider. | Rust platform daemon → Rust API/provider → Rust implementation of the platform API. |
-| **3. Retire the Python implementation of the platform API** | Expose the Rust implementation through Python-compatible PyO3 bindings so sonic-utilities commands, sonic-mgmt and other supported consumers can continue using the platform API. Rust daemons continue using the native Rust path. | Python consumer → Python platform API interface implemented with PyO3 → Rust implementation of the platform API. |
-
-**This HLD addresses phase 3 for NVIDIA.** It preserves the Python platform API interface while retiring NVIDIA's Python implementation of that API. The phase-1 bridge continues supporting vendors that retain a Python implementation.
-
-#### Architecture across conversion phases
-
-The following hierarchy charts compare the original architecture with the three conversion phases. The compact legend below **Before** applies to all architecture figures. Colors identify the implementation or binding direction; the blocks show applications and the API layers they use.
-
-| Before | Phase 1 — Convert platform daemons |
-|---|---|
-| ![Original platform architecture with shared color legend](architecture-diagrams/migration-before.svg) | ![Phase 1 platform daemons use the existing API through PyO3](architecture-diagrams/migration-phase-1.svg) |
-
-**Phase 1:** Platform daemons use the phase-1 bridge to reach the existing platform implementation. sonic-utilities continues using that implementation directly.
-
-**Phase 2:** The Rust API provider selects the configured vendor backend. For platforms retaining a Python implementation, daemons use the purple PyO3 bridge and the existing Python platform API. For Rust-based platforms (e.g. NVIDIA), daemons use the native Rust implementation while sonic-utilities continues using the coexisting Python implementation. Transparent outlines identify the two platform groups, each with its own vendor-specific hardware interfaces.
-
-| Phase 2 — Convert the platform API | Phase 3 — Retire the Python platform API implementation |
-|---|---|
-| ![Phase 2 provider supports Python-based and Rust-based platform groups](architecture-diagrams/migration-phase-2.svg) | ![Phase 3 provider supports both platform groups while Rust-based platforms (e.g. NVIDIA) share a native API](architecture-diagrams/migration-phase-3.svg) |
-
-**Phase 3:** The Rust API provider continues supporting both vendor backends. Platforms retaining a Python implementation keep using the purple phase-1 bridge. For Rust-based platforms (e.g. NVIDIA), daemons use the native Rust implementation directly and sonic-utilities accesses that same implementation through the blue Python-compatible PyO3 bindings. These platforms retire their Python implementation; Python-based platforms retain theirs. Each group keeps its own vendor-specific hardware interfaces.
-
-#### Scope of this design
-
-Provide a Python-compatible entry point to NVIDIA's Rust implementation of the platform API so existing sonic-utilities commands, platform API tests and other supported consumers can continue using `sonic_platform` after NVIDIA's Python implementation of the platform API is removed.
+This HLD addresses phase 3 for NVIDIA by providing a Python-compatible entry point to its Rust implementation of the platform API so existing sonic-utilities commands, platform API tests and other supported consumers can continue using `sonic_platform` after NVIDIA's Python implementation of the platform API is removed.
 
 **Design assumption:** all NVIDIA platform API functionality, including the common base behavior it uses, is implemented in Rust. PyO3 exposes the complete common Python platform API. Appendix D identifies NVIDIA-specific Python interfaces retained during consumer migration. APIs unsupported by the platform retain their established unsupported/default behavior. Appendix A tracks remaining implementation gaps.
 
@@ -129,7 +97,37 @@ Phases below identify when each component or abstraction is introduced in this c
 
 #### Background
 
-NVIDIA is moving its implementation of the platform API from Python to Rust. This design assumes that migration is complete: Rust PMON consumers can use the Rust implementation directly, while the community CLI and sonic-mgmt still import and invoke the Python platform API interfaces. Keeping the old NVIDIA Python implementation for those consumers would leave two implementations of the platform API to maintain and prevent its retirement.
+NVIDIA is moving its implementation of the platform API from Python to Rust. Community sonic-utilities commands and sonic-mgmt still use the Python platform API interface. Exposing the Rust implementation through that interface allows NVIDIA to retire its Python implementation instead of maintaining two implementations for different consumers.
+
+#### Rust conversion phases
+
+The Rust conversion has three phases. The phases describe the migration path for a platform; vendors can progress at different speeds and may continue using a Python implementation of the platform API.
+
+| Phase | Change | Platform API call path |
+|---|---|---|
+| **1. Convert platform daemons to Rust** | Rust daemons use a common Rust platform API interface backed by the vendor's existing Python implementation. PyO3 provides the bridge to that implementation. | Rust platform daemon → Rust API/provider → PyO3 bridge → Python implementation of the platform API. |
+| **2. Convert the platform API to Rust** | The vendor implements its platform API in Rust. Rust daemons use the native Rust provider. | Rust platform daemon → Rust API/provider → Rust implementation of the platform API. |
+| **3. Retire the Python implementation of the platform API** | Expose the Rust implementation through Python-compatible PyO3 bindings so sonic-utilities commands, sonic-mgmt and other supported consumers can continue using the platform API. Rust daemons continue using the native Rust path. | Python consumer → Python platform API interface implemented with PyO3 → Rust implementation of the platform API. |
+
+#### Architecture across conversion phases
+
+The following hierarchy charts compare the original architecture with the three conversion phases. The compact legend below **Before** applies to all architecture figures. Colors identify the implementation or binding direction; the blocks show applications and the API layers they use.
+
+| Before | Phase 1 — Convert platform daemons |
+|---|---|
+| ![Original platform architecture with shared color legend](architecture-diagrams/migration-before.svg) | ![Phase 1 platform daemons use the existing API through PyO3](architecture-diagrams/migration-phase-1.svg) |
+
+**Phase 1:** Platform daemons use the phase-1 bridge to reach the existing platform implementation. sonic-utilities continues using that implementation directly.
+
+**Phase 2:** The Rust API provider selects the configured vendor backend. For platforms retaining a Python implementation, daemons use the purple PyO3 bridge and the existing Python platform API. For Rust-based platforms (e.g. NVIDIA), daemons use the native Rust implementation while sonic-utilities continues using the coexisting Python implementation. Transparent outlines identify the two platform groups, each with its own vendor-specific hardware interfaces.
+
+| Phase 2 — Convert the platform API | Phase 3 — Retire the Python platform API implementation |
+|---|---|
+| ![Phase 2 provider supports Python-based and Rust-based platform groups](architecture-diagrams/migration-phase-2.svg) | ![Phase 3 provider supports both platform groups while Rust-based platforms (e.g. NVIDIA) share a native API](architecture-diagrams/migration-phase-3.svg) |
+
+**Phase 3:** The Rust API provider continues supporting both vendor backends. Platforms retaining a Python implementation keep using the purple phase-1 bridge. For Rust-based platforms (e.g. NVIDIA), daemons use the native Rust implementation directly and sonic-utilities accesses that same implementation through the blue Python-compatible PyO3 bindings. These platforms retire their Python implementation; Python-based platforms retain theirs. Each group keeps its own vendor-specific hardware interfaces.
+
+#### Platform API interfaces
 
 Three interfaces must be distinguished:
 
