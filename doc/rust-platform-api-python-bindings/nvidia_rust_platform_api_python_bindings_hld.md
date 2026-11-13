@@ -82,13 +82,13 @@ Phases below identify when each component or abstraction is introduced in this c
 | Platform provider | Phase 1 | The selection and initialization code behind the Rust daemon API. It opens either the vendor's native Rust implementation or the PyO3 bridge to its Python implementation. The vendor's Rust implementation is selected at build time; the configured provider selects the call path at runtime. |
 | ObjectFactory | Phase 3 | The construction contract used by shared bindings to obtain a vendor's Rust objects. Think of it as asking the vendor to supply a chassis or another device. `platform-pybindings` defines this contract; NVIDIA supplies its implementation, `NvidiaFactory`, in the vendor extension entry crate. |
 | Native object | Phase 2 | A device object implemented in Rust, such as a Rust `Psu` instance holding its device state and implementing its operations. The Python caller sees a wrapper around this object. |
-| Generated native object trait (`PyObject`) | Phase 2 | The generated Rust list of operations that native device objects implement, such as `get_voltage()`, with common defaults where applicable. A Rust trait is an interface describing supported operations. Trait dispatch selects the vendor override or the corresponding operation in the common Rust platform API implementation. Here `PyObject` names this internal Rust interface; the Python-visible object is the wrapper. Appendix A records remaining coverage work. |
+| Generated native object trait (`PyObject`) | Phase 2 | The generated Rust list of operations that native device objects implement, such as `get_voltage()`, with common defaults where applicable. A Rust trait is an interface describing supported operations. [Native method dispatch](#native-method-dispatch) describes how these operations are selected. Here `PyObject` names this internal Rust interface; the Python-visible object is the wrapper. Appendix A records remaining coverage work. |
 | Native value representation (`PyVal`) | Phase 2 | The Rust-side container for values passed through the native object API: for example, `PyVal::Float(12.0)` for a voltage or an object reference for a PSU. Shared bindings convert these into Python numbers, lists, dictionaries, `None` or device wrappers. Native errors use a separate result/error path. |
 | Python wrapper | Phase 3 | The object a Python caller sees, such as the `psu` in `psu.get_voltage()`. It is implemented in Rust/PyO3, retains the underlying Rust PSU object, and exposes the expected Python methods. |
 | Handle | Phase 3 | The wrapper's retained reference to its Rust device, together with the context needed to use it safely. It keeps shared ownership of the native object, retains parent references, checks that the device is still valid, and invokes its Rust methods. The shared Rust reference is represented by `Arc`. |
 | Registry | Phase 3 | The bindings' object cache and related state. It remembers which Python wrapper represents each Rust device, so seeing the same PSU again returns the same wrapper. It also tracks collections and whether retained device references are still valid. |
 | Object key | Phase 3 | The identity tag used to find a native instance in the registry. The current bindings derive it from the retained Rust object's `Arc` identity. Repeated observations of the same object reuse its wrapper; parent/collection context and liveness tracking distinguish removed and replacement instances. |
-| MRO | — | Python method resolution order: how Python searches a class and then its bases to find a method. For example, it finds the Python-visible `get_voltage()` binding on a PSU wrapper. The binding then uses Rust trait dispatch to select the NVIDIA implementation or the common Rust platform API implementation. |
+| MRO | — | Python method resolution order: how Python searches a class and then its bases to find a method. For example, it finds the Python-visible `get_voltage()` binding on a PSU wrapper. The selected binding invokes its Rust operation through [native method dispatch](#native-method-dispatch). |
 | GIL | — | CPython's global interpreter lock, which protects Python interpreter state. The shared handle releases it while invoking native platform operations, then reacquires it to return Python values. |
 | ABI | — | The binary compatibility requirements for a compiled package, including its CPython version and CPU architecture. The platform wheel must match the interpreter and architecture used by its consumers. |
 
@@ -188,9 +188,9 @@ The three Python consumer blocks are peers: sonic-utilities, host Python tools a
 
 The compiled `sonic_platform` package contains the NVIDIA entry/registration code and the shared PyO3 binding implementation, together with the linked native code below. The entry installs the shared bindings and registers NVIDIA's `ObjectFactory` adapter and concrete classes. The shared bindings provide Python-visible objects, method delegates and conversion. These are source/module responsibilities within one extension package.
 
-The `ObjectFactory` adapter supplies native objects to the PyO3 path. The Rust facade/provider constructs its graph through the native provider entry point. Both use trait dispatch to access the same common/vendor implementation types. Each process owns its graph and handles; existing hardware/process locks coordinate consumers.
+The `ObjectFactory` adapter supplies native objects to the PyO3 path. The Rust facade/provider constructs its graph through the native provider entry point. Both access the same common/vendor implementation types. Each process owns its graph and handles; existing hardware/process locks coordinate consumers.
 
-The common Rust platform API implementation and NVIDIA overrides both provide operations to the upper layers. Trait dispatch selects the corresponding implementation. NVIDIA platform-specific operations access hw-management, sysfs, ioctl, Redis and external tools as required.
+Native operations follow the [dispatch summary](#native-method-dispatch). NVIDIA platform-specific operations access hw-management, sysfs, ioctl, Redis and external tools as required.
 
 #### Source ownership and build artifacts
 
@@ -198,9 +198,9 @@ The common Rust platform API implementation and NVIDIA overrides both provide op
 
 The repository groups locate each term in its owning source module. Blue boxes implement the Python-facing binding machinery; green boxes contain native operations and values. **Native core** names the common and NVIDIA Rust implementation together.
 
-`ObjectFactory` is the common construction contract; `NvidiaFactory` is its vendor implementation. A **native object** is an actual Rust device instance, such as a PSU. The generated **`PyObject` trait** provides trait dispatch for its Rust operations, selecting the NVIDIA override or the common Rust platform API implementation. The binding layer retains that instance through a **Handle** and exposes a separate Python-visible wrapper. **`PyVal`** carries successful native values, including references to other native objects; native errors follow the separate result/error path.
+`ObjectFactory` is the common construction contract; `NvidiaFactory` is its vendor implementation. A **native object** is an actual Rust device instance, such as a PSU. The generated **`PyObject` trait** defines the operations on that Rust object. The binding layer retains that instance through a **Handle** and exposes a separate Python-visible wrapper. **`PyVal`** carries successful native values, including references to other native objects; native errors follow the separate result/error path.
 
-`platform-pybindings` in sonic-platform-common owns the generated Python method wrappers and reusable runtime support. The common binding crate uses trait dispatch over the common Rust object interface. Vendors moving their platform API to Rust reuse this shared source and statically compile the binding library into their own extension. NVIDIA supplies its native objects and `mlnx-platform-api-pyo3` extension entry point, which registers the native factory. Build against the common contract revision selected by the image.
+`platform-pybindings` in sonic-platform-common owns the generated Python method wrappers and reusable runtime support. The common binding crate uses the common Rust object interface. Vendors moving their platform API to Rust reuse this shared source and statically compile the binding library into their own extension. NVIDIA supplies its native objects and `mlnx-platform-api-pyo3` extension entry point, which registers the native factory. Build against the common contract revision selected by the image.
 
 The existing vendor crate exposes `Platform = BaseFacade` and `open()`, which serve the daemon facade. Add an explicit vendor object factory, proposed `open_objects(context)`, returning the complete Rust platform/chassis object graph and direct utility factories. Bind the native object graph directly. Existing daemon `open()` remains compatible and delegates to the same core construction where practical.
 
@@ -235,7 +235,7 @@ The shared constructor creates a `Registry`, wraps the returned native object an
 
 ![psuutil voltage read through shared bindings and the native core](architecture-diagrams/command-runtime.svg)
 
-CPython uses the wrapper's **MRO** to find the Python-visible `get_voltage` method. The generated binding delegates through `Handle::call` to the typed native operation, `object.get_voltage()`. The handle validates liveness and synchronizes retained state, then releases the GIL during native invocation. Rust trait dispatch selects the NVIDIA override for this operation. Operations using inherited behavior select the corresponding operation in the common Rust platform API implementation through the same trait dispatch.
+CPython uses the wrapper's **MRO** to find the Python-visible `get_voltage` method. The generated binding delegates through `Handle::call` to the typed native operation, `object.get_voltage()`. The handle validates liveness and synchronizes retained state, then releases the GIL during native invocation. Rust trait dispatch selects the NVIDIA override for this operation.
 
 The NVIDIA PSU implementation reads its existing power-good/voltage inputs and scales the reading to volts. It returns `PyVal::Float(...)` or `PyVal::None` for the voltage result. Shared conversion returns a Python `float` or `None`, and the CLI formats its table. Native errors are converted into the corresponding Python exceptions. `PyVal` is an internal Rust value representation; the CLI receives ordinary Python values.
 
@@ -251,9 +251,9 @@ The wrapper lookup, generated delegate, handle validation and conversion follow 
 
 An unsupported inherited operation preserves its established empty/default/exception behavior. The component-collection object chart in High-Level Design illustrates another inherited case: common methods depend on initialized collections and stable child wrappers. Appendix A tracks the native coverage required for the complete binding surface.
 
-#### When the NVIDIA PyO3 bindings are called
+#### Native method dispatch
 
-The NVIDIA extension registers its native factory and concrete classes. Common bindings expose the standard Python platform methods; Rust dispatch selects NVIDIA overrides or common defaults.
+Common bindings expose each standard Python platform method once. NVIDIA's registered factory supplies the native object, and Rust trait dispatch on that object selects its vendor override or inherited common implementation. Factory calls and extension initialization have the separate construction and registration responsibilities shown below.
 
 | Python-visible operation | Binding responsibility | Native implementation selected |
 |---|---|---|
@@ -271,18 +271,16 @@ Appendix D identifies transitional helper exports and the consumers to migrate b
 
 #### Full API contract and defaults
 
-The bindings use trait dispatch over the complete Rust object interface assumed by this design, including constructors, indexed accessors, method overloads, properties, constants and nested protocol objects. The common generated native object trait (`PyObject`) provides trait dispatch to NVIDIA overrides or the common Rust platform API implementation; the native value representation (`PyVal`) carries Rust results. The PyO3 layer exposes these native operations and results to Python. Appendix A tracks their implementation gaps.
+The bindings expose the complete Rust object interface assumed by this design, including constructors, indexed accessors, method overloads, properties, constants and nested protocol objects. Operations on the generated native object trait (`PyObject`) follow [native method dispatch](#native-method-dispatch); the native value representation (`PyVal`) carries Rust results. The PyO3 layer exposes these native operations and results to Python. Appendix A tracks their implementation gaps.
 
 The PyO3 layer maps native objects to Python-visible wrappers and native values to compatible Python values. For example, a native PSU object becomes a cached Python PSU wrapper, and its numeric voltage result becomes a Python `int` or `float` according to the original method contract. A `PyVal` object reference maps to a cached child wrapper. Validate the class, signature and behavior of each exposed method.
 
 Maintain the authoritative contracts, class policies, templates and generator code in Git. Generate the API mapping, repetitive delegates, metadata and coverage reports during the build. The mapping identifies public Python classes/methods/signatures, native targets, supported/default/unsupported status, constructor state, ownership, result/error shapes and validation cases. Cover every common operation; use Appendix D to track transitional NVIDIA helper consumers.
 
-For each operation:
+Additional capability and exposure policies apply to each operation:
 
 | Original behavior | Native implementation and exposure |
 |---|---|
-| NVIDIA overrides a base operation | Delegate the public Python method to the NVIDIA Rust operation. |
-| Python base implements useful default behavior | Reuse the corresponding behavior in the common Rust platform API implementation; expose it through the Python wrapper. |
 | Hardware class/capability is unsupported | Preserve the original absence/empty/default/exception contract. |
 | Rust operation is not yet Python-visible | Add the class-correct binding to the existing Rust operation. |
 
@@ -311,7 +309,7 @@ Full replacement of the existing Python platform API requires more than exportin
 | Work in Rust / build tooling | Why it is needed | Ownership and implementation boundary |
 |---|---|---|
 | Register the extension, submodules, classes and factories | Preserve `sonic_platform.platform.Platform()`, direct imports and supported constructors with no NVIDIA `.py` bootstrap. | Common owns shared module/type helpers; each vendor entry crate supplies its factory, concrete names/aliases and initialization context. |
-| Expose native methods and defaults | Map each Python method to the correct native operation, including inherited behavior. | Generate common delegates once. Rust virtual dispatch selects vendor overrides or native base defaults as shown above. |
+| Expose native methods and defaults | Map each Python method to the correct native operation, including inherited behavior. | Generate common delegates once and use [native method dispatch](#native-method-dispatch). |
 | Map signatures and class-specific operations | Preserve positional/keyword/default arguments, properties, constants, classmethods and the literal `index` signature used by the test server. Distinct Python operations may share one native method name. | Common contract/generator plus small typed adapters where required. Standard CPython method binding and static methods supply binding behavior; `inspect.signature()` supplies the consumer-facing reflection contract. |
 | Convert arguments, results and exceptions | Preserve `None`, exact integer/bool distinctions, strings, lists/dicts, bytes versus bytearray, enum values and original error categories. | Shared conversion code; per-operation mappings for exceptions or buffers when semantics differ. Convert native `PyVal` results into the appropriate CPython values. |
 | Retain the native object graph and Python wrappers | List/index getters must identify the same device; removed devices must not remain writable through stale wrappers. Stateful collections/defaults must be initialized. | Common wrapper registry, ownership/GC and collection handling; vendor factories return authoritative native objects. Native initialization or generation defects belong in the native implementation. |
@@ -341,7 +339,7 @@ The mechanisms below implement the shared binding responsibilities defined in [S
 
 | Mechanism | Implementation |
 |---|---|
-| Ordinary method calls | Generated wrappers invoke typed native operations through `Handle::call`. No runtime method-name dispatcher is needed. The operation selects the NVIDIA override or the common Rust platform API implementation. |
+| Ordinary method calls | Generated wrappers invoke typed native operations through `Handle::call`, following [native method dispatch](#native-method-dispatch). No runtime method-name dispatcher is needed. |
 | Collection calls | The generator selects collection-aware conversion for enumeration, count and indexed getters. Static collection keys identify cached lists and indexed observations; they do not select hardware operations. Keep reconciliation lazy and preserve native index conventions, retained list identity and removed-device invalidation. |
 | Class-specific call signatures | Small shared `#[pyfunction]` adapters expose component firmware operations, SmartSwitch DPU lookup and DPU reboot. CPython `PyInstanceMethod_New` supplies normal bound/unbound method behavior and owner traversal. `staticmethod` supplies BMC/SED singleton access. These mechanisms replace custom descriptor/bound-call classes. |
 | Vendor constructors | NVIDIA's `mlnx-platform-api-rs/src/bindings.rs` contains one `ClassSpec` catalog with module, class, parent, parameters and an optional typed constructor function. The vendor registration code uses the same catalog for classes/signatures; native construction validates arguments against that entry and invokes its constructor. An absent constructor denotes a class that cannot be constructed through this factory. Preserve the public error behavior and parent-before-child registration order. |
