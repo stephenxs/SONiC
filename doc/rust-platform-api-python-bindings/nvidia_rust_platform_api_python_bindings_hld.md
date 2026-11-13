@@ -231,6 +231,8 @@ Import loads NVIDIA's compiled module entry. It supplies `NvidiaFactory` to the 
 
 The shared constructor creates a `Registry`, wraps the returned native object and retains its `Arc` in a `Handle`. `Platform.get_chassis()` returns the Python-visible chassis wrapper. Collection conversion applies the same wrapping and identity rules to the PSU objects returned by `get_all_psus()`.
 
+The same object graph supports indexed traversal: `chassis.get_psu(index)` resolves the native PSU child and uses its object key and handle to return the cached Python PSU wrapper.
+
 ##### Runtime method invocation and result conversion when NVIDIA implements the API
 
 ![psuutil voltage read through shared bindings and the native core](architecture-diagrams/command-runtime.svg)
@@ -575,39 +577,7 @@ Firmware installation can execute native commands and wait for child processes. 
 
 For example, Python may retain `psu = chassis.get_psu(index)` across a chassis collection refresh. The wrapper registry retains the corresponding native handle, reuses the same Python wrapper for the same device and invalidates the wrapper when that device is removed. GC traversal and clearing release reference cycles when Python releases the object graph.
 
-#### Call sequence: a native-backed Python request
-
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"darkMode":false,"background":"#F8FAFC","primaryColor":"#F1F5F9","primaryTextColor":"#0F172A","primaryBorderColor":"#64748B","secondaryColor":"#F1F5F9","tertiaryColor":"#F8FAFC","lineColor":"#475569","textColor":"#0F172A","mainBkg":"#F1F5F9","nodeBorder":"#64748B","clusterBkg":"#F8FAFC","clusterBorder":"#94A3B8","titleColor":"#0F172A","edgeLabelBackground":"#F8FAFC","actorBkg":"#F8FAFC","actorBorder":"#64748B","actorTextColor":"#0F172A","actorLineColor":"#64748B","signalColor":"#475569","signalTextColor":"#0F172A","labelBoxBkgColor":"#F8FAFC","labelTextColor":"#0F172A","noteBkgColor":"#F1F5F9","noteTextColor":"#0F172A","noteBorderColor":"#64748B"},"themeCSS":"& { background-color: #F8FAFC; }"}}%%
-sequenceDiagram
-    box rgb(254,243,199) Python code
-        participant Client as sonic-utilities commands or API server
-    end
-    box rgb(219,234,254) PyO3 binding code
-        participant Module as PyO3 compiled sonic_platform
-        participant Wrap as PyO3 shared wrapper registry
-    end
-    box rgb(220,252,231) Rust code
-        participant Core as Rust native object graph
-    end
-    box rgb(241,245,249) External services
-        participant HW as hardware/service
-    end
-    Client->>Module: Platform().get_chassis()
-    Module->>Core: open_objects(context)
-    Module->>Wrap: wrap chassis handle
-    Wrap-->>Client: cached chassis wrapper
-    Client->>Wrap: get_psu(index)
-    Wrap->>Core: resolve indexed child
-    Core-->>Wrap: native child key and handle
-    Wrap-->>Client: cached PSU wrapper
-    Client->>Wrap: get_voltage()
-    Wrap->>Core: class-correct operation
-    Core->>HW: read requested value
-    HW-->>Core: value or error
-    Core-->>Wrap: typed result
-    Wrap-->>Client: compatible Python value or exception
-```
+For the complete initialization and request flow, see [Command initialization and runtime: `psuutil status`](#command-initialization-and-runtime-psuutil-status).
 
 #### Build-time generation and maintained inputs
 
