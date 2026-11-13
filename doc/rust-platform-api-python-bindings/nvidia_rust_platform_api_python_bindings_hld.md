@@ -342,14 +342,14 @@ The mechanisms below implement the shared binding responsibilities defined in [S
 | Mechanism | Implementation |
 |---|---|
 | Ordinary method calls | Generated wrappers invoke typed native operations through `Handle::call`, following [native method dispatch](#native-method-dispatch). No runtime method-name dispatcher is needed. |
-| Collection calls | The generator selects collection-aware conversion for enumeration, count and indexed getters. Static collection keys identify cached lists and indexed observations; they do not select hardware operations. Keep reconciliation lazy and preserve native index conventions, retained list identity and removed-device invalidation. |
+| Collection calls | The generator selects collection-aware conversion for enumeration, count and indexed getters. Static collection keys identify cached lists and indexed observations; they do not select hardware operations. Apply the [collection lifecycle rules](#inherited-component-collections). |
 | Class-specific call signatures | Small shared `#[pyfunction]` adapters expose component firmware operations, SmartSwitch DPU lookup and DPU reboot. CPython `PyInstanceMethod_New` supplies normal bound/unbound method behavior and owner traversal. `staticmethod` supplies BMC/SED singleton access. These mechanisms replace custom descriptor/bound-call classes. |
 | Vendor constructors | NVIDIA's `mlnx-platform-api-rs/src/bindings.rs` contains one `ClassSpec` catalog with module, class, parent, parameters and an optional typed constructor function. The vendor registration code uses the same catalog for classes/signatures; native construction validates arguments against that entry and invokes its constructor. An absent constructor denotes a class that cannot be constructed through this factory. Preserve the public error behavior and parent-before-child registration order. |
 | Shared validation and metadata | One `Handle::ensure_alive` check serves native calls, database/EEPROM helpers and native argument extraction. Entry points retain the check even when they bypass ordinary calls. Constant generation reuses the existing Rust string serializer. Generated delegates, metadata and audit reports remain build outputs. |
 
 For example, `SmartSwitchChassis.get_dpu_id(name)` and the component firmware adapters remain typed calls into native operations. Python instance access binds the owner; class access retains an explicit owner argument. Preserve supported keyword calls, defaults, truthiness and exception conversion. The CLI firmware helper and sonic-mgmt server consume `inspect.signature()`; a custom per-callable `__signature__` object is not required when standard reflection returns the agreed signature. The current implementation targets CPython-specific wheels; the direct CPython API does not establish an `abi3` or PyPy portability guarantee.
 
-The wrapper registry, collection reconciliation, EEPROM dictionary synchronization, database ownership and callback conversion remain because consumers observe their behavior. They preserve object/list identity, initialized inherited state, mutable buffers, exception payloads, hotplug validity and GC cleanup. They do not provide a second hardware implementation. Complete method bodies missing from the native implementation remain porting work, separate from binding an existing Rust operation.
+Object and resource lifecycle rules are defined in [Object ownership, collections, and concurrency](#object-ownership-collections-and-concurrency). These mechanisms do not provide a second hardware implementation. Complete method bodies missing from the native implementation remain porting work, separate from binding an existing Rust operation.
 
 #### Class-level design
 
@@ -455,9 +455,15 @@ classDiagram
 
 Real exports retain original public names such as `Platform`, `Chassis`, `SmartSwitchChassis`, `SFP`, `Psu`, and their module metadata where callers depend on them. The mapping also covers module, fan/drawer, thermal, watchdog, BMC, SED, cooling, EEPROM, PCIe and transceiver objects. Direct constructors, common class helpers and factory methods retain their public signatures.
 
+#### Object ownership, collections, and concurrency
+
+##### Native state and identity
+
 All mutable native state has one authoritative owner. The binding retains native handles and caches CPython wrappers per interpreter/object graph. Repeated getters reuse the same wrapper to preserve Python `id()` alongside native identity.
 
-#### Object chart: inherited component collections
+A `Handle` retains its native object, registry context, liveness state and parent references. The registry derives an instance key from the retained native `Arc`; collection keys also include the owner and static collection name. Parent retention and liveness checks preserve ownership while callers retain child wrappers.
+
+##### Inherited component collections
 
 Python `ChassisBase.__init__()` creates `_component_list`. Its default `get_all_components()` returns that list, its count getter reads its length, and indexed access returns an element or the documented out-of-range result. The Rust implementation must initialize and preserve this collection state.
 
@@ -497,6 +503,29 @@ On the native path, common Rust collection/default code replaces the Python base
 Where public mutable-list aliasing is part of the supported contract, the retained Python list must remain synchronized with native child references. Mutating a returned list cannot silently create a disconnected second topology. Define adapters/tests for those operations explicitly. Runtime devices removed and reinserted get generation-aware native keys; retained references to an old device must not write to the replacement. Do not derive a hardware action target solely from its display name.
 
 This same design applies to module children, PSU fans/thermals, drawer fans, SFP thermals and cooling profiles. For an unsupported collection, preserve its original empty/unsupported behavior.
+
+Keep reconciliation lazy and preserve native index conventions, retained list identity and removed-device invalidation.
+
+##### Resource ownership and cleanup
+
+The wrapper registry, collection reconciliation, EEPROM dictionary synchronization, database ownership and callback conversion remain because consumers observe their behavior. They preserve object/list identity, initialized inherited state, mutable buffers, exception payloads, hotplug validity and GC cleanup.
+
+Retain callback lifetimes and errors for supported callable extension points, as described in the binding work table.
+
+Retain CPython object/list handles where identity/aliasing is observed. Implement GC traversal/clearing for wrapper cycles and idempotent native cleanup consistent with the required Python shutdown/finalizer semantics. Bound caches and ensure obsolete wrapper generations are collectible after callers release their references.
+
+For example, Python may retain `psu = chassis.get_psu(index)` across a chassis collection refresh. The wrapper registry retains the corresponding native handle, reuses the same Python wrapper for the same device and invalidates the wrapper when that device is removed. GC traversal and clearing release reference cycles when Python releases the object graph.
+
+##### Concurrency, blocking calls and initialization
+
+Release the GIL around blocking native I/O/waits; do not hold native locks while acquiring the GIL for callbacks. The public API remains synchronous. Preserve cancellation/shutdown and existing cross-process hardware locks.
+
+Firmware installation can execute native commands and wait for child processes. The shared wrapper retains the native object, releases the GIL while the native operation runs, then reacquires it to convert the result or exception. The Python call remains synchronous while other Python threads can progress.
+
+- Construct wrappers without eager unrelated hardware reads/writes. A single PSU voltage request must not collect every PSU field or trigger firmware/LED actions.
+- Use a binding-specific initialization context. Reusing daemon `open()` must not reset the sonic-utilities command's `sys.argv` or install conflicting process-wide signal handlers. Preserve expected logging identity without mutating caller argument state.
+
+For the complete initialization and request flow, see [Command initialization and runtime: `psuutil status`](#command-initialization-and-runtime-psuutil-status).
 
 #### PyO3 package and import design: no NVIDIA Python source
 
@@ -561,23 +590,11 @@ Existing common Python protocol classes remain available for Python vendors and 
 
 Other base-class behavior is implemented in Rust and exposed directly. Any additional Python shell requires a concrete caller dependency, file-level justification and review. Appendix B records conditional cases such as exact Python MRO/finalizers/monkeypatching.
 
-#### Signatures, conversions, errors and lifetime
+#### Signatures, conversions and errors
 
 - Generate class-specific prototypes, parameter names, keyword arguments and defaults from the Python contract. Production CLI calls such as `chassis.get_sfp(physical_port)` require indexed access. The sonic-mgmt server uses `inspect.signature()` and the parameter name `index` to identify indexed URL traversal; normal generated signatures already provide this metadata. Keep the existing server and test cases. SFP `read_eeprom(offset, num_bytes)` and TLV EEPROM `read_eeprom()` retain their distinct signatures.
 - Preserve Python integer precision, float identity where tests require it, `None`, booleans, dictionary keys, tuples/lists and byte-buffer behavior. Convert native `PyVal` into the corresponding CPython value.
 - Preserve error distinctions: missing attribute, unsupported operation, invalid index/argument, absent hardware and backend failure. sonic-mgmt distinguishes `NotImplementedError` and logs, while some unsupported base methods have different historical results. Map results and exceptions per operation.
-- Retain CPython object/list handles where identity/aliasing is observed. Implement GC traversal/clearing for wrapper cycles and idempotent native cleanup. Validate cleanup against the required Python shutdown/finalizer semantics.
-- Release the GIL around blocking native I/O/waits; do not hold native locks while acquiring the GIL for callbacks. The public API remains synchronous. Preserve cancellation/shutdown and existing cross-process hardware locks.
-- Construct wrappers without eager unrelated hardware reads/writes. A single PSU voltage request must not collect every PSU field or trigger firmware/LED actions.
-- Use a binding-specific initialization context. Reusing daemon `open()` must not reset the sonic-utilities command's `sys.argv` or install conflicting process-wide signal handlers. Preserve expected logging identity without mutating caller argument state.
-
-#### Blocking calls and retained object ownership
-
-Firmware installation can execute native commands and wait for child processes. The shared wrapper retains the native object, releases the GIL while the native operation runs, then reacquires it to convert the result or exception. The Python call remains synchronous while other Python threads can progress.
-
-For example, Python may retain `psu = chassis.get_psu(index)` across a chassis collection refresh. The wrapper registry retains the corresponding native handle, reuses the same Python wrapper for the same device and invalidates the wrapper when that device is removed. GC traversal and clearing release reference cycles when Python releases the object graph.
-
-For the complete initialization and request flow, see [Command initialization and runtime: `psuutil status`](#command-initialization-and-runtime-psuutil-status).
 
 #### Build-time generation and maintained inputs
 
@@ -685,7 +702,7 @@ Run existing warmboot/fastboot regressions on enabled profiles, including platfo
 
 sonic-utilities commands and test processes retain their interpreter and its memory cost. The native API and Python wrappers add per-process code/state; wrapper and list caches scale with live device topology and retained references.
 
-Measure idle/import peak, repeated enumeration, hotplug, long-running API-server memory, file descriptors and shutdown cleanup against the Python baseline. Ensure obsolete wrapper generations are collectible after callers release them; bound caches and implement GC handling for cycles. Shared Rust binding source is compiled into the vendor extension; confirm resulting code/data duplication across consumers. Other vendors incur no native-extension allocation when they remain on their Python package.
+Measure idle/import peak, repeated enumeration, hotplug, long-running API-server memory, file descriptors and shutdown cleanup against the Python baseline. Measure cache bounds, obsolete-wrapper reclamation after callers release references, and GC cleanup against the [ownership and concurrency rules](#object-ownership-collections-and-concurrency). Shared Rust binding source is compiled into the vendor extension; confirm resulting code/data duplication across consumers. Other vendors incur no native-extension allocation when they remain on their Python package.
 
 ### Restrictions/Limitations
 
