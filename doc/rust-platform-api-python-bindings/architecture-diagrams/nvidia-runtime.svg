@@ -13,7 +13,7 @@
 </text>
 <rect x="40" y="70" width="930" height="155" rx="22" fill="#E8EDF3" stroke="#94A3B8" stroke-width="1.5" />
 <text x="60" y="100" text-anchor="start" font-size="19" font-weight="700">
-<tspan x="60" dy="0">Python consumers</tspan>
+<tspan x="60" dy="0">Python applications</tspan>
 </text>
 <rect x="60" y="125" width="290" height="75" rx="12" fill="#FEF3C7" stroke="#B45309" stroke-width="2" />
 <text x="205.0" y="156.54999999999998" text-anchor="middle" font-size="17">
@@ -30,7 +30,7 @@
 </text>
 <rect x="1000" y="125" width="280" height="75" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2" />
 <text x="1140.0" y="156.54999999999998" text-anchor="middle" font-size="17">
-<tspan x="1140.0" dy="0">Rust PMON consumers</tspan>
+<tspan x="1140.0" dy="0">Rust applications</tspan>
 <tspan x="1140.0" dy="23.799999999999997">(Rust platform daemons)</tspan>
 </text>
 <polyline class="edge" points="505,225 505,270" />
@@ -76,13 +76,13 @@
 <polyline class="edge" points="985,655 985,715" />
 <rect x="40" y="715" width="590" height="125" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2" />
 <text x="335.0" y="770.15" text-anchor="middle" font-size="21.0">
-<tspan x="335.0" dy="0">Common Rust platform API</tspan>
-<tspan x="335.0" dy="29.4">implementation</tspan>
+<tspan x="335.0" dy="0">Common platform API implementation</tspan>
+<tspan x="335.0" dy="29.4">(sonic_platform_base)</tspan>
 </text>
 <rect x="690" y="715" width="590" height="125" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2" />
 <text x="985.0" y="770.15" text-anchor="middle" font-size="21">
-<tspan x="985.0" dy="0">NVIDIA Rust</tspan>
-<tspan x="985.0" dy="29.4">implementation of platform API</tspan>
+<tspan x="985.0" dy="0">NVIDIA specific platform API implementation</tspan>
+<tspan x="985.0" dy="29.4">(sonic_platform)</tspan>
 </text>
 <polyline class="edge" points="630,777 690,777" />
 <polyline class="edge" points="985,840 985,910" />
