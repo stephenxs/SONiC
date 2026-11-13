@@ -196,13 +196,28 @@ The common Rust platform API implementation and NVIDIA overrides both provide op
 
 ![Source ownership, compiled wheel and host/pmon installation](architecture-diagrams/source-ownership-and-build-artifacts.svg)
 
-The repository groups locate each term in its owning source module. Blue boxes implement the Python-facing binding machinery; green boxes contain native operations and values. **Native core** names the common and NVIDIA Rust implementation together. These source modules are compiled and linked into one `sonic_platform.<extension-suffix>.so` shared library inside the NVIDIA wheel. Matching copies of the wheel are installed on the host and in pmon.
+The repository groups locate each term in its owning source module. Blue boxes implement the Python-facing binding machinery; green boxes contain native operations and values. **Native core** names the common and NVIDIA Rust implementation together.
 
 `ObjectFactory` is the common construction contract; `NvidiaFactory` is its vendor implementation. A **native object** is an actual Rust device instance, such as a PSU. The generated **`PyObject` trait** provides trait dispatch for its Rust operations, selecting the NVIDIA override or the common Rust platform API implementation. The binding layer retains that instance through a **Handle** and exposes a separate Python-visible wrapper. **`PyVal`** carries successful native values, including references to other native objects; native errors follow the separate result/error path.
 
-`platform-pybindings` is the shared Rust binding library; `mlnx-platform-api-pyo3` is NVIDIA's extension crate. The common binding crate uses trait dispatch over the common Rust object interface. The vendor entry crate links common bindings and the vendor core and supplies the native factory. Build against the common contract revision selected by the image.
+`platform-pybindings` in sonic-platform-common owns the generated Python method wrappers and reusable runtime support. The common binding crate uses trait dispatch over the common Rust object interface. Vendors moving their platform API to Rust reuse this shared source and statically compile the binding library into their own extension. NVIDIA supplies its native objects and `mlnx-platform-api-pyo3` extension entry point, which registers the native factory. Build against the common contract revision selected by the image.
 
 The existing vendor crate exposes `Platform = BaseFacade` and `open()`, which serve the daemon facade. Add an explicit vendor object factory, proposed `open_objects(context)`, returning the complete Rust platform/chassis object graph and direct utility factories. Bind the native object graph directly. Existing daemon `open()` remains compatible and delegates to the same core construction where practical.
+
+##### Compile-time composition
+
+Shared bindings, the common Rust platform API implementation, NVIDIA's Rust implementation and the vendor entry are compiled and linked into one `sonic_platform.<extension-suffix>.so` shared library inside the NVIDIA wheel. Matching copies of that wheel are installed on the host and in pmon. The existing common Python wheel supplies libraries used by Python vendors and retained consumers.
+
+| Package | Contents |
+|---|---|
+| `sonic_platform_common` Python wheel | Common Python libraries/base classes, the `.pyi` contract files and the facade generated during packaging. |
+| `mlnx_platform_api` binary wheel | The compiled extension containing common PyO3 bindings, common Rust platform API implementation, NVIDIA native code and the NVIDIA module/factory registration. |
+
+Retiring private Python exports leaves this source and linkage relationship intact.
+
+A separate compiled common wheel would require a runtime provider interface between independently built common and vendor extensions, including native handle ownership, method dispatch and compatible versions. Compile-time composition is the selected design for the minimum-change objective.
+
+The Python extension depends on CPython in processes already running Python. Native Rust daemons link their own direct native path; they do not link/initialize the extension.
 
 #### Command initialization and runtime: `psuutil status`
 
@@ -253,18 +268,6 @@ Native implementation changes that preserve these entry points and the shared me
 
 Appendix D identifies transitional helper exports and the consumers to migrate before removing them. Their migration is separate from the factory and class registration required for standard platform API objects.
 
-#### Compiled wheel composition
-
-Shared binding source, common Rust platform API implementation and NVIDIA's Rust implementation are linked into one compiled `sonic_platform` extension. The vendor wheel supplies that extension; the existing common Python wheel supplies libraries used by Python vendors and retained consumers.
-
-| Package | Contents |
-|---|---|
-| `sonic_platform_common` Python wheel | Common Python libraries/base classes, the `.pyi` contract files and the facade generated during packaging. |
-| `mlnx_platform_api` binary wheel | The compiled extension containing common PyO3 bindings, common Rust platform API implementation, NVIDIA native code and the NVIDIA module/factory registration. |
-
-The `ObjectFactory` and native object traits connect the shared bindings to NVIDIA objects within the compiled extension. Source ownership stays in the corresponding repositories. Retiring private Python exports leaves this build relationship intact.
-
-A separate compiled common wheel would require a runtime provider interface between independently built common and vendor extensions, including native handle ownership, method dispatch and compatible versions. Compile-time composition is the selected design for the minimum-change objective.
 
 #### Full API contract and defaults
 
@@ -334,7 +337,7 @@ A shared voltage binding calls the native `get_voltage()` operation and converts
 
 #### Shared binding implementation
 
-The common crate owns the generated Python method wrappers and reusable runtime support. NVIDIA supplies native objects and the vendor entry point. Keeping the source in sonic-platform-common allows other Rust vendors to reuse it; the shared Rust code is compiled into the NVIDIA `mlnx-platform-api` extension wheel for this provider.
+The mechanisms below implement the shared binding responsibilities defined in [Source ownership and build artifacts](#source-ownership-and-build-artifacts).
 
 | Mechanism | Implementation |
 |---|---|
@@ -627,6 +630,8 @@ CI validates deterministic generation and source-only builds. Generated outputs 
 
 #### SONiC build and installation changes
 
+This section defines artifact production and installation for the composition in [Source ownership and build artifacts](#source-ownership-and-build-artifacts).
+
 The NVIDIA rule selects the implementation with `MLNX_PLATFORM_API_IMPLEMENTATION`. The Rust selection builds `SONIC_PLATFORM_API_PY3` as a target-specific `mlnx_platform_api` binary wheel through the Maturin backend. The host installer consumes `mlnx_platform_api_py3_wheel_path`; pmon installs the same platform wheel through its wheel list. Target Python ABI and architecture determine the wheel tags. [BUILD]
 
 **Selected packaging:** retain distribution identity `mlnx-platform-api` and the stable Make variable `SONIC_PLATFORM_API_PY3`, but replace its artifact/source with a versioned target-ABI/architecture binary wheel built from the new extension crate. Do not co-install the old and new NVIDIA implementations in one interpreter. Rollback selects the previous image/package.
@@ -635,11 +640,11 @@ The NVIDIA rule selects the implementation with `MLNX_PLATFORM_API_IMPLEMENTATIO
 |---|---|
 | `platform/mellanox/mlnx-platform-api.mk` | Point the selected platform artifact to the PyO3 extension project. Set the target-specific wheel filename, Python version, native/build/runtime dependencies and exported host wheel path. Remove dependencies used only by the retired implementation after auditing the retained CLI/common packages. Preserve `SONIC_PLATFORM_API_PY3` for existing consumers. |
 | `platform/mellanox/mlnx-platform-api.dep` | Hash extension source, manifests/lockfiles, authoritative contracts, templates/generators, common binding/base sources, vendor core/hw-mgmt sources, Cargo override configuration and wheel finalizer. Include target Python ABI, architecture, distro/toolchain/features in cache inputs. A native/common change must invalidate the wheel. |
-| `platform/mellanox/mlnx-platform-api-pyo3/` | Maintain `Cargo.toml`, `pyproject.toml`, Rust root-module entry point and packaging configuration. Link the common binding library and NVIDIA native core. Build tools may use Python; runtime output under `sonic_platform` may not contain Python source/glue. |
+| `platform/mellanox/mlnx-platform-api-pyo3/` | Maintain `Cargo.toml`, `pyproject.toml`, Rust root-module entry point and packaging configuration. Build the extension using the [compile-time composition](#compile-time-composition). Build tools may use Python; runtime output under `sonic_platform` may not contain Python source/glue. |
 | `platform/mellanox/rules.mk` and `rules.dep` | Include/track the binding artifact and any split CLI artifact. Keep common/vendor source assembly ordered before package builds. Reuse the native integration added by #30232. |
 | `platform/mellanox/mlnx-platform-api-rs.mk` / `.dep` and `platform-api-rs-crates/` | Keep existing vendor tests and source override layout. Add binding build inputs and expose the vendor object factory. Keep the existing Rust test receipt and add the installable extension wheel as its own artifact. |
 | `slave.mk` wheel builder | Use the opt-in per-artifact `_BUILD_BACKEND = maturin` native wheel backend. Resolve the target wheel tags before Make target registration; run locked/offline Cargo build with automatic generation, native/binding tests, Maturin packaging and deterministic wheel finalization. Validate the actual filename/tags before copying the exact artifact to `PYTHON_WHEELS_PATH`. Do not fall through to the legacy `setup.py` cross-build path. |
-| `rules/sonic-platform-common.mk` / `.dep` | Preserve the existing common Python wheel for Python vendors. Include the additive protocol getter on the Python CMIS/SFF families and track it in dependency inputs. Coordinate its minimum version with sonic-utilities or use the bounded legacy-object compatibility policy in Appendix C. Track common binding/schema sources for affected tests/artifacts; the Rust binding library is statically compiled into each vendor extension. |
+| `rules/sonic-platform-common.mk` / `.dep` | Preserve the existing common Python wheel for Python vendors. Include the additive protocol getter on the Python CMIS/SFF families and track it in dependency inputs. Coordinate its minimum version with sonic-utilities or use the bounded legacy-object compatibility policy in Appendix C. Track common binding/schema sources for affected tests/artifacts. |
 | `rules/docker-platform-monitor.mk` / `.dep` and pmon Dockerfile template | Continue selecting `SONIC_PLATFORM_API_PY3`; ensure the compiled wheel and native runtime libraries install in the correct interpreter. Remove old Python platform artifacts from the image. Add import/package-audit tests and dependency hashing where Docker templates consume the artifact. |
 | `files/build_templates/sonic_debian_extension.j2` | Retain the exported `mlnx_platform_api_py3_wheel_path` installation hook, update its description and required runtime dependencies, and verify fresh host imports. Avoid hard-coded old wheel paths/names. |
 | Installer prerequisites in `slave.mk`; NVIDIA `one-image.mk` / `kvm-image.mk` where needed | Keep the platform wheel in host image prerequisites and add new split CLI/runtime prerequisites at their actual owner. Use the existing Jinja host-installation hook and validate the target-image ABI. |
@@ -672,7 +677,7 @@ flowchart LR
 
 Use one Cargo resolution for the image's common/native/binding crates and preserve the existing vendor override configuration. Cargo downloads are prepared through the approved build dependency flow; the package build is reproducible/offline. Include debug symbols and SBOM/license metadata through the standard SONiC artifact pipeline. Do not link an independently built Rust library through an unstated Rust ABI.
 
-The Python extension depends on CPython in processes already running Python. Native Rust daemons link their own direct native path; they do not link/initialize the extension. Inspect the built wheel and declare its required native libraries/tools for host and pmon installation.
+Inspect the built wheel and declare its required native libraries/tools for host and pmon installation.
 
 #### Operational behavior, serviceability and rollout
 
