@@ -137,21 +137,6 @@ Three interfaces must be distinguished:
 
 The phase-1 `platform-pyo3` bridge implements **Rust → existing Python vendor API**. This HLD adds the complementary **Python → native Rust** direction. The Python bindings preserve the original object hierarchy and complete API coverage.
 
-#### Implementation baseline
-
-The design uses the current implementation and the following source revisions:
-
-| Repository | Revision | Design responsibility |
-|---|---|---|
-| sonic-buildimage | `945d319434acd8faaaf4f5263fb38c452123e793` | NVIDIA native implementation, extension entry point, factory and image integration. |
-| sonic-platform-common | `ffa0e5c64d724793886d541dda4a424b9191c42a` | Common Python contract, common Rust platform API implementation, shared bindings and build-time generators. |
-| sonic-utilities | `e8e39278a85f7461efef7eecd15018e5ed106660` | Existing sonic-utilities commands. |
-| sonic-platform-daemons | `ea9999109a329a96a07d973c1d340c298a9c1ad9` | Rust/Python daemon consumers and provider integration. |
-| sonic-host-services | `d3f35e3c72212d5b53a2a12dbf50f4ab327f0ce4` | Host service integration. |
-| sonic-mgmt | `d0a2e74e3301f194b1e41dbaf8b01b7846829f68` | Platform API test server, test cases and direct host helpers. |
-
-These revisions include the simplified binding infrastructure. Appendix A defines the remaining native implementation and exposure acceptance work; the baseline does not establish complete API coverage or completion of native optics. Build-generated coverage reports provide the method-level status for these sources.
-
 #### Options
 
 | Option | Decision | Reason |
@@ -880,15 +865,18 @@ Before NVIDIA retires the temporary Python optics implementation, complete the n
 
 This appendix inventories NVIDIA-specific Python interfaces outside the common platform API that retained consumers reference after the platform implementation moves to Rust. The inventory covers production scripts and utilities, sonic-mgmt and their indirect command calls. Calls inside the retiring Python implementation, native Rust internals and implementation unit tests are classified separately.
 
-The implementation baseline is defined in the Overview. The retained-consumer source revisions are:
+The implementation and retained-consumer inventory use the following source revisions:
 
-| Repository | Revision |
-|---|---|
-| sonic-platform-common | `ffa0e5c64d724793886d541dda4a424b9191c42a` |
-| sonic-utilities | `e8e39278a85f7461efef7eecd15018e5ed106660` |
-| sonic-platform-daemons | `ea9999109a329a96a07d973c1d340c298a9c1ad9` |
-| sonic-host-services | `d3f35e3c72212d5b53a2a12dbf50f4ab327f0ce4` |
-| sonic-mgmt | `d0a2e74e3301f194b1e41dbaf8b01b7846829f68` |
+| Repository | Revision | Design responsibility |
+|---|---|---|
+| sonic-buildimage | `945d319434acd8faaaf4f5263fb38c452123e793` | NVIDIA native implementation, extension entry point, factory and image integration. |
+| sonic-platform-common | `ffa0e5c64d724793886d541dda4a424b9191c42a` | Common Python contract, common Rust platform API implementation, shared bindings and build-time generators. |
+| sonic-utilities | `e8e39278a85f7461efef7eecd15018e5ed106660` | Existing sonic-utilities commands. |
+| sonic-platform-daemons | `ea9999109a329a96a07d973c1d340c298a9c1ad9` | Rust/Python daemon consumers and provider integration. |
+| sonic-host-services | `d3f35e3c72212d5b53a2a12dbf50f4ab327f0ce4` | Host service integration. |
+| sonic-mgmt | `d0a2e74e3301f194b1e41dbaf8b01b7846829f68` | Platform API test server, test cases and direct host helpers. |
+
+These revisions include the simplified binding infrastructure. Appendix A defines the remaining native implementation and exposure acceptance work; the baseline does not establish complete API coverage or completion of native optics. Build-generated coverage reports provide the method-level status for these sources.
 
 The following entries are source dependencies. Their execution depends on the selected platform and workflow. Deployment acceptance should validate the applicable paths on the DUT and review additional downstream consumers.
 
