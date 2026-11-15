@@ -18,7 +18,7 @@
 - [Open/Action items - if any](#openaction-items---if-any)
 - [Appendix A: Rust implementation and exposure gaps](#appendix-a-rust-implementation-and-exposure-gaps)
 - [Appendix B: Retained Python code and dependencies](#appendix-b-retained-python-code-and-dependencies)
-- [Appendix C: CLI protocol and capability updates](#appendix-c-cli-protocol-and-capability-updates)
+- [Appendix C: Python application compatibility proposals](#appendix-c-python-application-compatibility-proposals)
 - [Appendix D: NVIDIA-specific Python consumers and simplification options](#appendix-d-nvidia-specific-python-consumers-and-simplification-options)
 - [References](#references)
 
@@ -28,7 +28,7 @@
 |---|---|---|
 | 0.1 | 2026-10-22 | Draft design using the SONiC HLD template, current native-platform PR source, the platform API test review, and the agreed zero-Python-source boundary. |
 | 0.2 | 2026-10-29 | Clarified bridge/object/value definitions, standardized platform API terminology, annotated diagrams by implementation scope and language, and made complete Rust API coverage the design assumption. Historical implementation gaps remain in Appendix A. |
-| 0.3 | 2026-11-04 | Removed the CMIS/SFF Python class-identity adapter in favor of direct native wrappers and the CLI protocol/capability updates in Appendix C. Added architecture examples for NVIDIA overrides and common Rust platform API implementation, plus binding-work scope and size guidance. |
+| 0.3 | 2026-11-04 | Adopted direct native transceiver wrappers and documented Python application compatibility proposals in Appendix C. Added architecture examples for NVIDIA overrides and common Rust platform API implementation, plus binding-work scope and size guidance. |
 | 0.4 | 2026-11-04 | Standardized all diagrams: Rust green, PyO3 bindings blue, Python amber and infrastructure grey; embedded the legend in the architecture chart and specified a light slate canvas for dark/light viewers. |
 | 0.5 | 2026-11-04 | Simplified prose and removed unnecessary negative clauses and workspace-specific descriptions while preserving technical requirements. |
 | 0.6 | 2026-11-04 | Clarified common versus NVIDIA binding ownership with a vendor-specific call example, and consolidated diagram legends. |
@@ -60,7 +60,7 @@ The agreed zero-Python target is **no executable `.py` files in the replacement 
 
 The target binding surface is the complete common Python platform API, including inherited defaults, nested objects and established unsupported-capability behavior. Appendix D tracks the NVIDIA-specific interfaces still used by platform startup, BFB installation/reset, component-version reporting and `dpuctl`. Migrate those consumers before retiring their helper exports. Native helper functions remain available to Rust consumers.
 
-CLI changes remain bounded by the platform-API-consuming commands: sfputil, psuutil, watchdogutil, fwutil, pcieutil, ssdutil, SED password commands, BMC session/password commands and techsupport, decode-syseeprom, and show platform summary. The intended result is no provider-language selection in these callers. Appendix C defines the small `sfputil` change from concrete CMIS/SFF class checks to a shared protocol/capability contract. Long-term migration of their Python implementations to Rust is outside this HLD.
+CLI changes remain bounded by the platform-API-consuming commands: sfputil, psuutil, watchdogutil, fwutil, pcieutil, ssdutil, SED password commands, BMC session/password commands and techsupport, decode-syseeprom, and show platform summary. The intended result is no provider-language selection in these callers. Appendix C records proposed compatibility changes for retained Python applications. Long-term migration of their Python implementations to Rust is outside this HLD.
 
 Other vendors may retain their Python implementation and existing platform packages indefinitely. The deprecated platform-plugin mechanism is outside scope.
 
@@ -315,7 +315,7 @@ Full replacement of the existing Python platform API requires more than exportin
 | Map signatures and class-specific operations | Preserve positional/keyword/default arguments, properties, constants, classmethods and the literal `index` signature used by the test server. Distinct Python operations may share one native method name. | Common contract/generator plus small typed adapters where required. Standard CPython method binding and static methods supply binding behavior; `inspect.signature()` supplies the consumer-facing reflection contract. |
 | Convert arguments, results and exceptions | Preserve `None`, exact integer/bool distinctions, strings, lists/dicts, bytes versus bytearray, enum values and original error categories. | Shared conversion code; per-operation mappings for exceptions or buffers when semantics differ. Convert native `PyVal` results into the appropriate CPython values. |
 | Retain the native object graph and Python wrappers | List/index getters must identify the same device; removed devices must not remain writable through stale wrappers. Stateful collections/defaults must be initialized. | Common wrapper registry, ownership/GC and collection handling; vendor factories return authoritative native objects. Native initialization or generation defects belong in the native implementation. |
-| Support required nested objects and callbacks | Transceiver APIs, EEPROM objects/visitors and supported callable extension points are used by real consumers. | Bind the existing native operations and retain callback lifetimes/errors. Use the CLI protocol/capability contract in Appendix C. |
+| Support required nested objects and callbacks | Transceiver APIs, EEPROM objects/visitors and supported callable extension points are used by real consumers. | Bind the existing native operations and retain callback lifetimes/errors. |
 | Integrate blocking calls and resource ownership | Firmware installation waits for native child processes; retained device wrappers must remain valid across collection refreshes. | Release the GIL during native waits, retain native handles while Python uses them, and invalidate wrappers when their device is removed. |
 | Build and install binary wheels | Target CPython ABI/architecture, compiled root-package layout, common/vendor source dependencies and matching host/pmon installation require integration. | Build/generation/finalization tools and SONiC rules. |
 | Validate Python-visible behavior | Import-only success does not establish complete API compatibility. | Common and vendor binding tests, existing CLI tests and Python platform API tests verify the public contract. |
@@ -415,7 +415,6 @@ classDiagram
     class XcvrProtocolPy {
         <<RustPyO3>>
         native_protocol_handle
-        get_eeprom_protocol()
         is_flat_memory()
     }
     class NativeXcvrProtocol {
@@ -552,9 +551,9 @@ Maturin normally generates Python import glue even for a pure-Rust project. To s
 
 Validate this module/package layout in an isolated prototype before broad binding implementation. It must pass normal imports, `from` imports, reflection, repeated imports and the test harness in host and pmon. Do not silently introduce a Python bootstrap if the prototype fails; record the exact incompatibility and review an exception to R3 first. Python tooling may run during the build.
 
-#### Native transceiver wrappers and protocol/capability dispatch
+#### Native transceiver API bindings
 
-`sfputil` currently uses six `isinstance()` calls against common CMIS/SFF Python classes. Replace those calls with the shared protocol/capability contract in Appendix C. Native Python-visible protocol objects expose that contract directly through PyO3. [SFPCLI]
+Expose the native transceiver API returned by `get_xcvr_api()` through a Python-visible wrapper. The wrapper delegates supported operations to the Rust implementation and retains its native handle and nested objects. Proposed changes to retained Python applications are documented in Appendix C.
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"darkMode":false,"background":"#F8FAFC","primaryColor":"#F1F5F9","primaryTextColor":"#0F172A","primaryBorderColor":"#64748B","secondaryColor":"#F1F5F9","tertiaryColor":"#F8FAFC","lineColor":"#475569","textColor":"#0F172A","mainBkg":"#F1F5F9","nodeBorder":"#64748B","clusterBkg":"#F8FAFC","clusterBorder":"#94A3B8","titleColor":"#0F172A","edgeLabelBackground":"#F8FAFC","actorBkg":"#F8FAFC","actorBorder":"#64748B","actorTextColor":"#0F172A","actorLineColor":"#64748B","signalColor":"#475569","signalTextColor":"#0F172A","labelBoxBkgColor":"#F8FAFC","labelTextColor":"#0F172A","noteBkgColor":"#F1F5F9","noteTextColor":"#0F172A","noteBorderColor":"#64748B"},"themeCSS":"& { background-color: #F8FAFC; }"}}%%
@@ -562,7 +561,6 @@ classDiagram
     class RustProtocolPyHandle {
         <<RustPyO3>>
         native_cmis_handle
-        get_eeprom_protocol()
         is_flat_memory()
         is_coherent_module()
         xcvr_eeprom
@@ -586,7 +584,7 @@ classDiagram
 
 The same direct-wrapper pattern covers SFF-8636, SFF-8436 and SFF-8472. Bind each family's supported methods, properties and nested EEPROM reader with compatible signatures, values, errors and state. All native-backed operations execute the Rust implementation; cache each protocol wrapper and its nested objects per native protocol generation. Full nested API exposure remains required for firmware/debug and other existing consumers.
 
-Existing common Python protocol classes remain available for Python vendors and implement the same additive protocol getter. The application inspects EEPROM protocol/capabilities, never provider language. Before retiring the temporary Python optics path, NVIDIA must enable Rust xcvrd or update the selected Python xcvrd's class checks to the same contract.
+Existing common Python protocol implementations remain available for Python vendors. Native transceiver operations execute in Rust; wrapper ownership and cleanup follow the shared lifecycle design.
 
 Other base-class behavior is implemented in Rust and exposed directly. Any additional Python shell requires a concrete caller dependency, file-level justification and review. Appendix B records conditional cases such as exact Python MRO/finalizers/monkeypatching.
 
@@ -629,7 +627,7 @@ The NVIDIA rule selects the implementation with `MLNX_PLATFORM_API_IMPLEMENTATIO
 | `platform/mellanox/rules.mk` and `rules.dep` | Include/track the binding artifact and any split CLI artifact. Keep common/vendor source assembly ordered before package builds. Reuse the native integration added by #30232. |
 | `platform/mellanox/mlnx-platform-api-rs.mk` / `.dep` and `platform-api-rs-crates/` | Keep existing vendor tests and source override layout. Add binding build inputs and expose the vendor object factory. Keep the existing Rust test receipt and add the installable extension wheel as its own artifact. |
 | `slave.mk` wheel builder | Use the opt-in per-artifact `_BUILD_BACKEND = maturin` native wheel backend. Resolve the target wheel tags before Make target registration; run locked/offline Cargo build with automatic generation, native/binding tests, Maturin packaging and deterministic wheel finalization. Validate the actual filename/tags before copying the exact artifact to `PYTHON_WHEELS_PATH`. Do not fall through to the legacy `setup.py` cross-build path. |
-| `rules/sonic-platform-common.mk` / `.dep` | Preserve the existing common Python wheel for Python vendors. Include the additive protocol getter on the Python CMIS/SFF families and track it in dependency inputs. Coordinate its minimum version with sonic-utilities or use the bounded legacy-object compatibility policy in Appendix C. Track common binding/schema sources for affected tests/artifacts. |
+| `rules/sonic-platform-common.mk` / `.dep` | Preserve the existing common Python wheel for Python vendors. Track common binding/schema sources for affected tests/artifacts. Any additional application-integration changes are described in Appendix C. |
 | `rules/docker-platform-monitor.mk` / `.dep` and pmon Dockerfile template | Continue selecting `SONIC_PLATFORM_API_PY3`; ensure the compiled wheel and native runtime libraries install in the correct interpreter. Remove old Python platform artifacts from the image. Add import/package-audit tests and dependency hashing where Docker templates consume the artifact. |
 | `files/build_templates/sonic_debian_extension.j2` | Retain the exported `mlnx_platform_api_py3_wheel_path` installation hook, update its description and required runtime dependencies, and verify fresh host imports. Avoid hard-coded old wheel paths/names. |
 | Installer prerequisites in `slave.mk`; NVIDIA `one-image.mk` / `kvm-image.mk` where needed | Keep the platform wheel in host image prerequisites and add new split CLI/runtime prerequisites at their actual owner. Use the existing Jinja host-installation hook and validate the target-image ABI. |
@@ -686,7 +684,7 @@ Not applicable: this is a built-in platform package and has no Application Exten
 
 No new CLI syntax, YANG model, CLICK/KLISH hierarchy, REST, gNMI or SNMP management model is introduced. Existing commands and their options, prompts, outputs, exit codes and permissions remain compatible. Update command documentation if a separately reviewed behavior change requires it.
 
-The scoped CLI consumers load the standard Python platform API without provider-language tests. Appendix C replaces the six `sfputil` protocol-class checks with the shared protocol/capability interface while preserving the current command behavior. The packaging work for `dpuctl` preserves its current Python implementation/entry point. Gradual CLI migration to Rust is a separate long-term design, and must still support Python vendors using the shared Rust-to-Python bridge.
+The scoped CLI consumers load the standard Python platform API without provider-language tests. Appendix C records proposed application compatibility changes while preserving current command behavior. The packaging work for `dpuctl` preserves its current Python implementation/entry point. Gradual CLI migration to Rust is a separate long-term design, and must still support Python vendors using the shared Rust-to-Python bridge.
 
 #### Config DB Enhancements
 
@@ -707,7 +705,7 @@ Measure idle/import peak, repeated enumeration, hotplug, long-running API-server
 ### Restrictions/Limitations
 
 - The architecture assumes the full NVIDIA implementation of the platform API is available in Rust. Appendix A records gaps in the inspected implementation snapshots; those must close before the assumption is satisfied for release.
-- Zero `.py` applies to NVIDIA's `sonic_platform` package. Existing common class definitions used by Python vendors, CLI/tests and build tooling remain Python. Native transceiver wrappers expose the shared protocol/capability contract directly; no common Python inheritance shell is required for CLI protocol dispatch.
+- Zero `.py` applies to NVIDIA's `sonic_platform` package. Existing common class definitions used by Python vendors, CLI/tests and build tooling remain Python. Native transceiver wrappers expose the supported native API directly.
 - A Rust pyclass does not automatically preserve arbitrary Python inheritance/MRO, monkeypatching, `__del__` or Python-defined subclass override dispatch. Preserve observed supported extension points or explicitly review a compatibility change; do not advertise untested universal Python object-model equivalence.
 - The compiled root-module/submodule packaging is proposed and requires an isolated feasibility gate. Default Maturin import glue is not acceptable under R3.
 - No Python 2 extension is supplied. This must not trigger the test fixture's Python 2 fallback: the supported Python 3 import must succeed. Target CPython ABI/architectures are release-specific and are validated before enablement.
@@ -723,7 +721,7 @@ Measure idle/import peak, repeated enumeration, hotplug, long-running API-server
 3. **Reflection and identity:** `inspect.signature()` sees `index` and preserves class/instance signatures, keyword names and defaults. Exercise bound/unbound adapters, supported explicit-owner keyword calls, static singleton access through classes/instances and subclasses, and firmware argument truthiness. Use the actual sonic-mgmt server and CLI firmware reflection helper. List/index getters reuse Python wrappers across separate RPC requests; repeated collections preserve supported aliasing; device generation changes cannot redirect retained handles. Test duplicate component names under different modules and verify the actual firmware target.
 4. **Conversion/errors:** exact integers, int/float distinctions, `None`, booleans, dict/list/tuple behavior, bytes/bytearray input/output, enum representations, unsupported versus absent/error cases and fixture-visible logging. Cover every class-specific prototype collision such as DPU ID and EEPROM reads.
 5. **Zero-Python package/import gate:** build and install the final wheel into a clean target-compatible environment; verify no executable `.py`/`.pyc`, old NVIDIA imports, embedded Python implementation strings or fallback package. Test root and direct submodule imports/constructors from fresh processes; verify module/type metadata, Python 3 fixture detection and wheel `RECORD`/ABI tags.
-6. **Transceiver wrappers and CLI protocol dispatch:** run the same EEPROM scenarios with native-shaped objects that do not inherit common Python protocol classes and with existing Python-vendor objects. Check the Appendix C protocol getter, family-specific page/address validation, nested `xcvr_eeprom` reads, explicit signatures, optional-method errors and cached wrapper identity. Assert native-backed operations enter Rust without executing old Python protocol behavior. Cover the selected common-version/legacy-object policy and verify NVIDIA's selected xcvrd runtime no longer requires Python class identity.
+6. **Native transceiver bindings:** validate supported family-specific operations, nested `xcvr_eeprom` reads, explicit signatures, result/error behavior and cached wrapper identity. Assert native-backed operations enter Rust. Application integration cases are described in Appendix C.
 7. **Concurrency and lifetime:** blocking waits release the GIL, shutdown ends waits, wrappers and native handles are cleaned without use-after-free, GC cycles are collected and Python callbacks cannot deadlock native locks. Import must not rewrite the CLI's `sys.argv` or duplicate signal handlers.
 8. **Build/cache:** modifying common bindings, defaults, vendor sources or target ABI invalidates the extension cache; Python-only vendors remain unaffected. Rebuild native consumers when their core changes. Upgrade/rollback leaves exactly one installed NVIDIA platform implementation and preserves the split `dpuctl` entry point.
 9. **Constructor catalog:** verify registration order, concrete class/parent metadata and signature parameters against the same catalog used for construction. Cover supported and unavailable constructors, positional/keyword argument validation, native object argument ownership and existing error ordering. Verify imports register classes without constructing hardware.
@@ -746,7 +744,7 @@ Acceptance requires the full mapping and inherited/default behavior to be review
 |---|---|---|
 | A1 | Align the public object factory and class-specific Rust object interface and trait dispatch with the current #780/#30232 owners. Preserve the existing daemon facade while exposing the underlying graph. | Reviewed Rust interface and complete Python mapping; no common dependency on NVIDIA. |
 | A2 | Validate the compiled root-package layout and Maturin wheel finalizer against the supported target environments. | Fresh-process import/reflection tests on target Python and both host/pmon layouts; final wheel contains no NVIDIA `.py` code. |
-| A3 | Implement the Appendix C protocol/capability getter in the common Python families and native wrappers; replace the six CLI class-check calls and complete NVIDIA Rust-xcvrd enablement or equivalent caller updates. | Native-shaped and Python-vendor objects pass the same EEPROM and nested-API tests; no provider-language selection or dependency on Python protocol-class inheritance. |
+| A3 | Resolve and validate the Python application compatibility proposals in Appendix C before release. | Applicable application workflows and integration tests in Appendix C pass with the selected platform package. |
 | A4 | Verify the complete Rust implementation assumed by this HLD and maintain Appendix A as an implementation-readiness checklist. | Native owners confirm API completeness; bindings cover the full mapped Python interface with capability-aware parity tests. |
 | A5 | Choose the release target ABI/architecture matrix, package version and reproducible Rust/PyO3/build-tool pins. | Target wheel metadata, dependencies, imports, cache and image builds pass. |
 | A6 | Split/preserve the current Python `dpuctl` packaging and audit other callers depending on old distribution contents. | Entry-point and dependency tests after installing only the replacement platform wheel and split CLI package. |
@@ -776,7 +774,7 @@ python3 generator/metadata.py --check --report-dir build/pybindings
 | G1 | Compiled package and object factories | Validate the root extension, submodules, direct constructors and host/pmon binary wheel imports. |
 | G2 | Complete common object API | Close required generated coverage/signature gaps; preserve class-specific properties, constants and nested/indexed/list/count methods. |
 | G3 | SFP writes and controls | Complete supported EEPROM write/reset/low-power/power-override and TX/channel controls with RJ45/CPO/optic capability distinctions. |
-| G4 | Native transceiver protocols | Supply factory, CMIS/SFF/optoe parsing, bank/page and EEPROM-backed behavior; expose native `get_xcvr_api()` objects through the Appendix C contract. |
+| G4 | Native transceiver protocols | Supply factory, CMIS/SFF/optoe parsing, bank/page and EEPROM-backed behavior; expose native `get_xcvr_api()` objects with their supported methods, properties and nested EEPROM access. |
 | G5 | Optics firmware/debug/telemetry | Validate CDB download/run/commit, loopback, DOM/status/thresholds, firmware and supported VDM/PM methods, field readers and sequencing. |
 | G6 | Optics lifecycle and host control | Validate control-type selection, power-class/cage checks, I2C frequency, TX disabling, readiness, events and removal/reinsertion. Retire the temporary Python optics path after native acceptance. |
 | G7 | Class-specific signatures | Validate chassis DPU lookup, module getters and the distinct SFP/TLV EEPROM read signatures against the Python contract. |
@@ -797,21 +795,23 @@ The following table describes the Python code retained outside NVIDIA's replacem
 |---|---|---|
 | Old NVIDIA `sonic_platform/*.py` | Removed from the replacement package after Appendix A and conformance gates close. Hardware behavior, defaults, initialization and wrappers execute in Rust. | This HLD's implementation. |
 | NVIDIA `sonic_platform/__init__.py` and module re-export stubs | Not shipped, including Maturin-generated glue. The compiled root initializer registers module paths/classes. | Native root-module packaging/finalizer prototype and tests. |
-| Existing common CMIS/SFF class declarations, base classes, constants and imports | Retained in sonic-platform-common for Python vendors and existing consumer imports. Add the shared protocol getter for those vendors; native wrappers provide it directly and do not inherit or call the Python protocol implementation. Transitive module initialization remains Python and must be audited. | Python vendors may retain these indefinitely; removing the whole common Python package is out of scope. |
+| Existing common CMIS/SFF class declarations, base classes, constants and imports | Retained in sonic-platform-common for Python vendors and existing consumer imports. Native wrappers execute the corresponding Rust operations. Proposed application-facing additions are described in Appendix C. Transitive module initialization remains Python and must be audited. | Python vendors may retain these indefinitely; removing the whole common Python package is out of scope. |
 | Other common Python libraries imported directly by CLI/tests | Retained where existing consumers require them, such as generic decoding/types. | Separate consumer/library migration, if desired. |
 | Python `smart_switch.dpuctl` CLI currently bundled in the NVIDIA wheel | Preserved in a separate CLI distribution; it calls the new Rust-backed `sonic_platform.dpuctlplat`. It is CLI code outside the zero-`.py` API package boundary. | A later scoped CLI port. It must not disappear during the wheel replacement. |
-| `sonic-utilities` and `sonic-mgmt` Python code | Retained consumers; compatibility is the purpose of the design. Appendix C updates CLI protocol dispatch and associated mocks. Python test injection/mocking may need targeted updates if they patch old implementation internals. Public behavior tests remain valid. | Long-term CLI migration is outside scope; Python tests can remain permanently. |
+| `sonic-utilities` and `sonic-mgmt` Python code | Retained consumers; compatibility is the purpose of the design. Appendix C records proposed application and fixture changes. Python test injection/mocking may need targeted updates if they patch old implementation internals. Public behavior tests remain valid. | Long-term CLI migration is outside scope; Python tests can remain permanently. |
 | Python build/generation/wheel-finalization tools | Allowed at build time; not production platform implementation code. Generated executable Python must not be put in NVIDIA's replacement package. | No removal required by the agreed boundary. |
 | Host `hw_management_redfish_client.py` and existing helper scripts | Existing system files may remain for other callers. The Rust implementation of the platform API supplies the required host behavior. | Appendix A records the inspected G11 readiness gap; global helper retirement is a separate ownership decision. |
 | Conditional chassis/PSU/thermal Python shells for exact old MRO, freely patchable methods or Python `__del__` | Not selected and not proven necessary by the core test-harness review. Introducing one requires a concrete public caller dependency and file-by-file justification. The common Rust platform API implementation avoids needing shells merely for inheritance. | Native compatible type/extension hooks or an explicitly accepted caller/test change; no blanket assumption that PyO3 supplies these semantics. |
 
-Rust and PyO3 implement platform API behavior, methods, signatures, conversions, object caching and base defaults. CLI protocol/capability dispatch supports native transceiver wrappers directly. The Python categories above support existing consumers and common dependencies.
+Rust and PyO3 implement platform API behavior, methods, signatures, conversions, object caching and base defaults. The Python categories above support existing consumers and common dependencies.
 
-### Appendix C: CLI protocol and capability updates
+### Appendix C: Python application compatibility proposals
 
 #### C.1 Scope and existing decision sites
 
-Replace concrete Python transceiver-class checks with an implementation-language-independent interface. The CLI stays Python and loads the installed vendor's `sonic_platform` package. It selects EEPROM behavior by protocol and capabilities, never by whether the provider is written in Python or Rust. This small compatibility change is separate from a future Rust CLI port.
+This appendix owns proposed changes to `sfputil` and other retained Python applications that use `isinstance()` to select behavior from concrete platform or transceiver classes. These application checks must not impose Python class-identity adapters or inheritance requirements on the main binding design. Find and validate application-level alternatives that preserve existing behavior. The applications remain Python; their migration to Rust is a separate effort.
+
+The protocol/capability getter below is a proposed alternative for the inspected transceiver call sites, not a selected requirement of the core binding design. Confirm the alternative for each caller before implementation. Audit other retained Python applications, including the selected Python xcvrd, host tools and test helpers, for the same dependency on concrete platform-object classes. Record each affected call site and its chosen replacement here; do not assume the six `sfputil` calls are the complete inventory. Ordinary checks of Python value types are outside this migration concern.
 
 In sonic-utilities revision `a3619448ded40935c120f251b6dfd7be97cf6145`, six CMIS/SFF `isinstance()` calls in five source lines form three CLI decision sites. [SFPCLI]
 
@@ -823,7 +823,7 @@ In sonic-utilities revision `a3619448ded40935c120f251b6dfd7be97cf6145`, six CMIS
 
 `sfputil/debug.py` and the platform helper already use methods and capabilities. Their nested API calls remain binding requirements.
 
-#### C.2 Common Python/native protocol contract
+#### C.2 Proposed common Python/native protocol contract
 
 Add an explicitly documented getter, proposed `get_eeprom_protocol()`, to the common protocol interface. This is a proposed additive API. Use stable string values `CMIS`, `SFF-8636`, `SFF-8436` and `SFF-8472`; the common base returns `None` for an unclassified protocol. Family implementations return their family constant without additional EEPROM I/O. Native wrappers expose the same values directly through PyO3.
 
@@ -835,7 +835,7 @@ Add an explicitly documented getter, proposed `get_eeprom_protocol()`, to the co
 
 Keep separate capability checks such as `is_flat_memory()`, `is_copper()` and `is_coherent_module()` where the existing path uses them. A module form-factor abbreviation or the mere presence of `get_cmis_rev` is not a substitute for the EEPROM protocol contract. A uniform wrapper may expose unsupported methods, and form factors alone do not fully specify the required page/address behavior. Preserve family-specific optional-method/attribute error behavior rather than making every protocol appear CMIS-capable.
 
-Use a minimum common-package version that provides the getter when the CLI and common package ship together. If older common packages must remain supported, allow one centralized compatibility helper to apply the existing Python class checks **only when the getter is absent**. Native objects provide the getter directly. An unknown result, read failure or unsupported capability must not trigger a switch of provider or a retry against the retired Python implementation. Do not add language/vendor-name/class-name heuristics.
+If the getter proposal is selected, include it in the common Python CMIS/SFF families and native wrappers, and track the common-package source changes in `rules/sonic-platform-common.mk` / `.dep` dependency inputs. Use a minimum common-package version that provides the getter when the CLI and common package ship together. If older common packages must remain supported, allow one centralized compatibility helper to apply the existing Python class checks **only when the getter is absent**. Native objects provide the getter directly. An unknown result, read failure or unsupported capability must not trigger a switch of provider or a retry against the retired Python implementation. Do not add language/vendor-name/class-name heuristics.
 
 #### C.3 Preserve EEPROM behavior and nested APIs
 
@@ -854,7 +854,9 @@ Preserve the baseline EEPROM behavior during this migration. Address any calcula
 
 Full `get_xcvr_api()` exposure remains necessary: firmware information and CDB operations, debug/loopback/diagnostic methods, properties and nested EEPROM access must still reach the complete Rust implementation. Preserve explicit argument signatures, return/error shapes and stable wrapper identity across getters and module generations.
 
-#### C.4 Required CLI and common/native conformance cases
+#### C.4 Application and common/native conformance cases
+
+For the proposed protocol/capability approach, validate the following cases. Update the cases if a different caller alternative is selected, preserving existing EEPROM behavior.
 
 1. Run existing hexdump/read/write cases for CMIS, SFF-8636, SFF-8436 and SFF-8472 against both common Python-family objects and native-shaped objects that do not inherit those Python classes. Replace mocks that force `isinstance()` outcomes with explicit protocol/capability fixtures.
 2. Assert exact EEPROM offsets, lengths, write buffers and verification reads. Cover page zero/nonzero, explicit/default page lists, boundary-crossing validation, flat memory, copper/active modules, and A0h/A2h wire addresses. Preserve separate hexdump and read/write mappings.
@@ -863,12 +865,14 @@ Full `get_xcvr_api()` exposure remains necessary: firmware information and CDB o
 5. Verify debug and firmware methods/properties remain exposed on the appropriate native families, including nested `xcvr_eeprom.read()`, keyword/default arguments and expected `AttributeError`/unsupported-operation behavior.
 6. Verify cached protocol/nested-wrapper identity, module removal/reinsertion and native-operation tracing. Native-backed calls must not execute old Python parsing or protocol initialization.
 7. Run unchanged sonic-mgmt platform API cases plus the direct host flat-memory helper against the native-backed package. The inspected test sources do not require CMIS/SFF class inheritance, but the HTTP harness still requires compatible signatures, serialization, metadata and object identity.
+8. For every additional application class-check dependency found in C.1, record and test its replacement with native-backed and existing Python-vendor objects. Preserve action targeting, output, errors and unsupported behavior.
+9. Validate the selected common-package version or compatibility policy and verify that NVIDIA's selected xcvrd no longer depends on Python protocol-class identity before retiring the temporary Python optics path.
 
 #### C.5 xcvrd and release integration
 
-The inspected [Rust-xcvrd PR source](https://github.com/sonic-net/sonic-platform-daemons/blob/ab4ba5763bca97242ece4d265de9bc6a639edb3e/sonic-xcvrd-rs/xcvrd-rs/src/sff_mgr.rs) demonstrates replacing daemon class checks with module information and API calls. Its [runtime description](https://github.com/sonic-net/sonic-platform-daemons/blob/ab4ba5763bca97242ece4d265de9bc6a639edb3e/sonic-xcvrd-rs/README.md) explicitly preserves the Python daemon and supervisor defaults; this pinned source is evidence of an opt-in implementation, not proof of NVIDIA runtime enablement. The CLI uses the same principle of behavior-based dispatch while requiring the more precise EEPROM protocol contract above.
+The inspected [Rust-xcvrd PR source](https://github.com/sonic-net/sonic-platform-daemons/blob/ab4ba5763bca97242ece4d265de9bc6a639edb3e/sonic-xcvrd-rs/xcvrd-rs/src/sff_mgr.rs) demonstrates replacing daemon class checks with module information and API calls. Its [runtime description](https://github.com/sonic-net/sonic-platform-daemons/blob/ab4ba5763bca97242ece4d265de9bc6a639edb3e/sonic-xcvrd-rs/README.md) explicitly preserves the Python daemon and supervisor defaults; this pinned source is evidence of an opt-in implementation, not proof of NVIDIA runtime enablement. The proposed CLI alternative follows the same behavior-based principle, using the EEPROM protocol contract above to preserve family-specific addressing.
 
-Before NVIDIA retires the temporary Python optics implementation, complete the native protocol exposure, common/CLI contract integration and native conformance tests. Enable Rust xcvrd in the selected NVIDIA image, or update any still-selected Python xcvrd class-dependent paths to the same contract. Other vendors can retain their Python platform APIs and Python daemon. Platform packaging remains responsible for provider selection.
+Before NVIDIA retires the temporary Python optics implementation, complete the native protocol exposure, validate the selected application compatibility alternative, and pass its integration and native conformance tests. Enable Rust xcvrd in the selected NVIDIA image, or update any still-selected Python xcvrd class-dependent paths to the same contract. Other vendors can retain their Python platform APIs and Python daemon. Platform packaging remains responsible for provider selection.
 
 ### Appendix D: NVIDIA-specific Python consumers and simplification options
 
