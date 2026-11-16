@@ -76,8 +76,8 @@
 <polyline class="edge" points="985,655 985,715" />
 <rect x="40" y="715" width="590" height="125" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2" />
 <text x="335.0" y="770.15" text-anchor="middle" font-size="21.0">
-<tspan x="335.0" dy="0">Common platform API implementation</tspan>
-<tspan x="335.0" dy="29.4">(sonic_platform_base)</tspan>
+<tspan x="335.0" dy="0">Common Rust platform API implementation</tspan>
+<tspan x="335.0" dy="29.4">(platform-base)</tspan>
 </text>
 <rect x="690" y="715" width="590" height="125" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2" />
 <text x="985.0" y="770.15" text-anchor="middle" font-size="21">
