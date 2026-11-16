@@ -20,6 +20,7 @@
 - [Appendix B: Retained Python code and dependencies](#appendix-b-retained-python-code-and-dependencies)
 - [Appendix C: Python application compatibility proposals](#appendix-c-python-application-compatibility-proposals)
 - [Appendix D: Vendor extension API consumers and simplification options](#appendix-d-vendor-extension-api-consumers-and-simplification-options)
+- [Appendix E: Common Python import usage audit](#appendix-e-common-python-import-usage-audit)
 - [References](#references)
 
 ### Revision
@@ -97,6 +98,10 @@ The target binding surface is the complete Python interface of the Common platfo
 Compatibility validation covers the platform-API-consuming commands: sfputil, psuutil, watchdogutil, fwutil, pcieutil, ssdutil, SED password commands, BMC session/password commands and techsupport, decode-syseeprom, and show platform summary. These commands use the standard Python platform API; the platform package encapsulates the implementation language. Appendix C records proposed application changes. Long-term migration of these commands to Rust is outside this HLD.
 
 Other vendors may retain their Python implementation and existing platform packages indefinitely. The deprecated platform-plugin mechanism is outside scope.
+
+#### Out of scope
+
+Retiring the common Python package provided by sonic-platform-common, or migrating its existing applications away from `sonic_platform_base`, is outside scope. The common Python package remains available to existing applications and vendors retaining Python implementations. This design replaces NVIDIA's `sonic_platform` implementation.
 
 ### Definitions/Abbreviations
 
@@ -975,6 +980,21 @@ Removing these interfaces from Python exposure requires migration of their calle
 | Packaging and deployment | Remove Vendor extension API export registrations and any dependencies used exclusively by those exports. | Compiled extension packaging, target ABI/architecture checks, host/pmon installation and rollback. |
 
 The Python interface exposes only the Common platform API when the workflows in D.2–D.3 use supported replacements. Transitional Vendor extension API exports preserve those workflows during migration. Full Common platform API coverage, wrapper lifetime/identity handling and packaging remain required throughout.
+
+### Appendix E: Common Python import usage audit
+
+This usage audit examines six cases in sonic-utilities revision `a3619448ded40935c120f251b6dfd7be97cf6145`. It distinguishes common constants, helpers, fallbacks and test bases from platform instances and application class checks. It is a scoped source audit, rather than a census of all vendors or applications. It records usage and import guidance; application-change proposals remain in Appendix C.
+
+| Case | Observed use of `sonic_platform_base` | Import guidance |
+|---|---|---|
+| Common status constant | [show/chassis_modules.py](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/show/chassis_modules.py#L7) imports `ModuleBase` and reads [MODULE_STATUS_EMPTY](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/show/chassis_modules.py#L122) as the default module status. | Retain the common constant import. This use does not construct a platform object or select its implementation. |
+| TLV constants and a vendor EEPROM instance | [decode-syseeprom](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/scripts/decode-syseeprom#L19) imports `TlvInfoDecoder` for [TLV codes](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/scripts/decode-syseeprom#L98-L108), including [MAC](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/scripts/decode-syseeprom#L148), [serial](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/scripts/decode-syseeprom#L170) and [product](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/scripts/decode-syseeprom#L191) codes. It already obtains the EEPROM object from [sonic_platform](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/scripts/decode-syseeprom#L34-L35). | Retain the separation: constants come from the common package; the EEPROM instance comes from the selected vendor package and executes its implementation. |
+| Shared helpers and an SFP constant | `sfputil` [imports](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/sfputil/main.py#L19) and [constructs SfpUtilHelper](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/sfputil/main.py#L650); `ssdutil` [imports and constructs generic SsdUtil](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/ssdutil/main.py#L82-L87) on its fallback path. `sfputil` also [imports SfpBase](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/sfputil/main.py#L21) for the [RJ45 port-type constant](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/sfputil/main.py#L364). | Retain these common helpers and the constant. Their shared functionality remains needed; equivalent vendor exports are not assumed. |
+| Vendor PCIe instance with a common fallback | `pcieutil` first [constructs sonic_platform.pcie.Pcie](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/pcieutil/main.py#L54-L55) and falls back to [common PcieUtil](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/pcieutil/main.py#L59-L60) on import failure. | Preserve vendor loading and the existing common fallback. The NVIDIA bindings supply the vendor `Pcie` object; the common utility remains available to existing callers. |
+| Concrete protocol-class checks | `sfputil` makes six `isinstance()` calls at [line 900](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/sfputil/main.py#L900), [line 916 (two calls)](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/sfputil/main.py#L916), [line 927](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/sfputil/main.py#L927), [line 1957](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/sfputil/main.py#L1957) and [line 2015](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/sfputil/main.py#L2015). The adjacent [consts import](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/sfputil/main.py#L899) supplies field constants for nested EEPROM access. | Appendix C owns the class-check compatibility proposal and its validation. Treat the field-constant import separately; changing class selection does not remove the constant dependency. |
+| Python test bases | [Mock platform classes](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/tests/mock_platform_sfputil/mock_platform_sfputil.py#L3-L5) import `PlatformBase`, `ChassisBase` and `SfpBase`; [psuutil tests](https://github.com/sonic-net/sonic-utilities/blob/a3619448ded40935c120f251b6dfd7be97cf6145/tests/psuutil_test.py#L3) import `device_base`. | Retain common bases for Python-vendor behavior and test doubles. Assess tests that depend on implementation internals separately from public API conformance; record any application/test-change proposal in Appendix C. |
+
+Importing a common base class or using Python inheritance does not redirect method execution into Rust. Platform instances must come from the appropriate `sonic_platform` package and bindings to execute that implementation. Assess each import by its role; a blanket replacement of `sonic_platform_base` imports with `sonic_platform` would conflate common constants/helpers/bases with vendor platform instances.
 
 ### References
 
