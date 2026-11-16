@@ -355,7 +355,7 @@ classDiagram
         open_chassis(context)
         open_pcie(platform_path)
     }
-    class NvidiaObjectFactory {
+    class NvidiaFactory {
         <<Rust>>
     }
     class PlatformPy {
@@ -411,8 +411,8 @@ classDiagram
         retained_python_objects
     }
     PythonPlatformConsumer --> PlatformPy
-    ObjectFactory <|.. NvidiaObjectFactory
-    NvidiaObjectFactory --> NativeChassis
+    ObjectFactory <|.. NvidiaFactory
+    NvidiaFactory --> NativeChassis
     PlatformPy *-- ChassisPy
     ChassisPy o-- ComponentPy
     ChassisPy o-- SfpPy
@@ -424,7 +424,7 @@ classDiagram
     XcvrProtocolPy --> NativeXcvrProtocol
     style PythonPlatformConsumer fill:#FEF3C7,stroke:#B45309,color:#0F172A,stroke-width:2px
     style ObjectFactory fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px
-    style NvidiaObjectFactory fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px
+    style NvidiaFactory fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px
     style NativeChassis fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px
     style NativeComponent fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px
     style NativeSfp fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px
