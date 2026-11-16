@@ -86,7 +86,7 @@ Phases below identify when each component or abstraction is introduced in this c
 | Native value representation (`PyVal`) | Phase 2 | The Rust-side container for values passed through the native object API: for example, `PyVal::Float(12.0)` for a voltage or an object reference for a PSU. Shared bindings convert these into Python numbers, lists, dictionaries, `None` or device wrappers. Native errors use a separate result/error path. |
 | Python wrapper | Phase 3 | The object a Python caller sees, such as the `psu` in `psu.get_voltage()`. It is implemented in Rust/PyO3, retains the underlying Rust PSU object, and exposes the expected Python methods. |
 | Handle | Phase 3 | The wrapper's retained reference to its Rust device, together with the context needed to use it safely. It keeps shared ownership of the native object, retains parent references, checks that the device is still valid, and invokes its Rust methods. The shared Rust reference is represented by `Arc`. |
-| Registry | Phase 3 | The bindings' object cache and related state. It remembers which Python wrapper represents each Rust device, so seeing the same PSU again returns the same wrapper. It also tracks collections and whether retained device references are still valid. |
+| Wrapper registry (`Registry`) | Phase 3 | The shared binding structure that caches Python wrappers and related state. It remembers which Python wrapper represents each Rust device, so seeing the same PSU again returns the same wrapper. It also tracks collections and whether retained device references are still valid. |
 | Object key | Phase 3 | The identity tag used to find a native instance in the registry. The current bindings derive it from the retained Rust object's `Arc` identity. Repeated observations of the same object reuse its wrapper; parent/collection context and liveness tracking distinguish removed and replacement instances. |
 | MRO | — | Python method resolution order: how Python searches a class and then its bases to find a method. For example, it finds the Python-visible `get_voltage()` binding on a PSU wrapper. The selected binding invokes its Rust operation through [native method dispatch](#native-method-dispatch). |
 | GIL | — | CPython's global interpreter lock, which protects Python interpreter state. The shared handle releases it while invoking native platform operations, then reacquires it to return Python values. |
@@ -214,7 +214,7 @@ The following diagrams use [sonic-utilities `psuutil status`][PSUCLI]. The comma
 
 Import loads NVIDIA's compiled module entry. It supplies `NvidiaFactory` to the common binding installer and registers Python-visible modules, classes and their inheritance relationships. The native constructor catalog supplies concrete class metadata. Class registration establishes the Python types; `Platform()` subsequently calls the registered factory to obtain the native chassis. Children such as PSU objects can be created lazily when requested.
 
-The shared constructor creates a `Registry`, wraps the returned native object and retains its `Arc` in a `Handle`. `Platform.get_chassis()` returns the Python-visible chassis wrapper. Collection conversion applies the same wrapping and identity rules to the PSU objects returned by `get_all_psus()`.
+The shared constructor creates a wrapper registry (`Registry`), wraps the returned native object and retains its `Arc` in a `Handle`. `Platform.get_chassis()` returns the Python-visible chassis wrapper. Collection conversion applies the same wrapping and identity rules to the PSU objects returned by `get_all_psus()`.
 
 The same object graph supports indexed traversal: `chassis.get_psu(index)` resolves the native PSU child and uses its object key and handle to return the cached Python PSU wrapper.
 
@@ -405,7 +405,7 @@ classDiagram
     class NativeXcvrProtocol {
         <<Rust>>
     }
-    class WrapperRegistry {
+    class Registry {
         <<RustPyO3>>
         wrap(object_key, native_handle)
         retained_python_objects
@@ -419,7 +419,7 @@ classDiagram
     ChassisPy --> NativeChassis
     ComponentPy --> NativeComponent
     SfpPy --> NativeSfp
-    ChassisPy --> WrapperRegistry
+    ChassisPy --> Registry
     SfpPy --> XcvrProtocolPy
     XcvrProtocolPy --> NativeXcvrProtocol
     style PythonPlatformConsumer fill:#FEF3C7,stroke:#B45309,color:#0F172A,stroke-width:2px
@@ -434,7 +434,7 @@ classDiagram
     style ComponentPy fill:#DBEAFE,stroke:#2563EB,color:#0F172A,stroke-width:2px
     style SfpPy fill:#DBEAFE,stroke:#2563EB,color:#0F172A,stroke-width:2px
     style XcvrProtocolPy fill:#DBEAFE,stroke:#2563EB,color:#0F172A,stroke-width:2px
-    style WrapperRegistry fill:#DBEAFE,stroke:#2563EB,color:#0F172A,stroke-width:2px
+    style Registry fill:#DBEAFE,stroke:#2563EB,color:#0F172A,stroke-width:2px
 ```
 
 Real exports retain original public names such as `Platform`, `Chassis`, `SmartSwitchChassis`, `SFP`, `Psu`, and their module metadata where callers depend on them. The mapping also covers module, fan/drawer, thermal, watchdog, BMC, SED, cooling, EEPROM, PCIe and transceiver objects. Direct constructors, common class helpers and factory methods retain their public signatures.
