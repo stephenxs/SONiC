@@ -19,7 +19,7 @@
 - [Appendix A: Rust implementation and exposure gaps](#appendix-a-rust-implementation-and-exposure-gaps)
 - [Appendix B: Retained Python code and dependencies](#appendix-b-retained-python-code-and-dependencies)
 - [Appendix C: Python application compatibility proposals](#appendix-c-python-application-compatibility-proposals)
-- [Appendix D: NVIDIA-specific Python consumers and simplification options](#appendix-d-nvidia-specific-python-consumers-and-simplification-options)
+- [Appendix D: Vendor extension API consumers and simplification options](#appendix-d-vendor-extension-api-consumers-and-simplification-options)
 - [References](#references)
 
 ### Revision
@@ -32,8 +32,8 @@
 | 0.4 | 2026-11-04 | Standardized all diagrams: Rust green, PyO3 bindings blue, Python amber and infrastructure grey; embedded the legend in the architecture chart and specified a light slate canvas for dark/light viewers. |
 | 0.5 | 2026-11-04 | Simplified prose and removed unnecessary negative clauses and workspace-specific descriptions while preserving technical requirements. |
 | 0.6 | 2026-11-04 | Clarified common versus NVIDIA binding ownership with a vendor-specific call example, and consolidated diagram legends. |
-| 0.7 | 2026-11-04 | Aligned binding scope with the complete common platform API and vendor interfaces required by retained Python consumers; native implementation helpers remain internal unless explicitly required. |
-| 0.8 | 2026-11-05 | Added Appendix D with the retained NVIDIA-specific Python interface inventory, sonic-mgmt dependencies, pending-firmware consumer correction and simplification options. |
+| 0.7 | 2026-11-04 | Aligned binding scope with the complete Common platform API and the interfaces in the Vendor extension API required by retained Python consumers; native implementation helpers remain internal unless explicitly required. |
+| 0.8 | 2026-11-05 | Added Appendix D with the retained inventory of NVIDIA's Vendor extension API, sonic-mgmt dependencies, pending-firmware consumer correction and simplification options. |
 | 0.9 | 2026-11-05 | Clarified requirements, generated signatures, factory ownership, wheel composition and lifecycle examples; documented build-time generation using the current implementation and replaced review narratives with design descriptions. |
 | 0.10 | 2026-11-07 | Converted runtime and ownership overviews to layered Mermaid block diagrams, preserving the common color legend and source/runtime responsibilities. |
 | 0.11 | 2026-11-07 | Split the runtime overview into legend, NVIDIA and other-vendor pictures; clarified parallel consumers, extension containment, shared native access and infrastructure ownership. |
@@ -54,11 +54,11 @@
 
 This HLD addresses phase 3 for NVIDIA by providing a Python-compatible entry point to its Rust implementation of the platform API so existing sonic-utilities commands, platform API tests and other supported consumers can continue using `sonic_platform` after NVIDIA's Python implementation of the platform API is removed.
 
-**Design assumption:** all NVIDIA platform API functionality, including the common base behavior it uses, is implemented in Rust. PyO3 exposes the complete common Python platform API. Appendix D identifies NVIDIA-specific Python interfaces retained during consumer migration. APIs unsupported by the platform retain their established unsupported/default behavior. Appendix A tracks remaining implementation gaps.
+**Design assumption:** all NVIDIA platform API functionality, including the common base behavior it uses, is implemented in Rust. PyO3 exposes the complete Python interface of the Common platform API. Appendix D identifies interfaces in NVIDIA's Vendor extension API retained during consumer migration. APIs unsupported by the platform retain their established unsupported/default behavior. Appendix A tracks remaining implementation gaps.
 
 The agreed zero-Python target is **no executable `.py` files in the replacement NVIDIA `sonic_platform` package**. This includes import glue and generated Python shells in that package. Rust/PyO3 supplies its exported module tree, classes and methods. CPython, existing sonic-utilities commands and tests, and explicitly identified common Python dependencies may remain. Appendix B explains each retained category.
 
-The target binding surface is the complete common Python platform API, including inherited defaults, nested objects and established unsupported-capability behavior. Appendix D tracks the NVIDIA-specific interfaces still used by platform startup, BFB installation/reset, component-version reporting and `dpuctl`. Migrate those consumers before retiring their helper exports. Native helper functions remain available to Rust consumers.
+The target binding surface is the complete Python interface of the Common platform API, including inherited defaults, nested objects and established unsupported-capability behavior. Appendix D tracks interfaces in the Vendor extension API still used by platform startup, BFB installation/reset, component-version reporting and `dpuctl`. Migrate those consumers before retiring their Vendor extension API exports. Native helper functions remain available to Rust consumers.
 
 CLI changes remain bounded by the platform-API-consuming commands: sfputil, psuutil, watchdogutil, fwutil, pcieutil, ssdutil, SED password commands, BMC session/password commands and techsupport, decode-syseeprom, and show platform summary. The intended result is no provider-language selection in these callers. Appendix C records proposed compatibility changes for retained Python applications. Long-term migration of their Python implementations to Rust is outside this HLD.
 
@@ -73,12 +73,14 @@ Phases below identify when each component or abstraction is introduced in this c
 | Python implementation of the platform API | — | Platform behavior written in Python: for example, a Python `Psu` class reads the PSU voltage and returns it to its caller. NVIDIA's existing implementation is under `platform/mellanox/mlnx-platform-api/`. |
 | Rust implementation of the platform API | Phase 2 | The same platform behavior written in Rust. NVIDIA's Rust device classes supply platform-specific behavior and reuse the common Rust platform API implementation. This design assumes the complete required functionality is available in Rust; Appendix A tracks the remaining work. |
 | Native core | Phase 2 | A short name for the Rust implementation as a whole: common Rust platform API implementation plus NVIDIA's Rust platform code. For example, the native core owns the PSU voltage read and scaling logic. |
-| Python contract | — | Everything existing Python callers expect from the platform API: import paths, classes, arguments, return values, exceptions and object behavior. For example, `Platform().get_chassis()` still returns a chassis object with the expected methods. |
+| Common platform API | — | The API defined in `sonic_platform_base`, implemented by common code or a vendor. An NVIDIA override of a method defined there remains part of the Common platform API. |
+| Vendor extension API | — | Vendor-supplied interfaces absent from `sonic_platform_base` and used by vendor consumers, such as NVIDIA's `DeviceDataManager.get_asic_count()`. Required Python exposure follows the supported interface and caller requirements. |
+| Python contract | — | The Python-visible behavior of both the Common platform API and the Vendor extension API: import paths, classes, arguments, return values, exceptions and object behavior. For example, `Platform().get_chassis()` still returns a chassis object with the expected methods. |
 | PyO3 | Phase 1 | The Rust library used to connect Rust code with Python. It supports both directions needed by the migration: Rust daemons calling a Python implementation in phase 1, and sonic-utilities commands and tests calling a Rust implementation in phase 3. |
 | CPython | — | The Python interpreter used by the existing CLI and tests. It loads the compiled PyO3 extension and manages its Python-visible objects. |
 | Rust-to-Python bridge | Phase 1 | The phase-1 adapter that lets a Rust daemon use a vendor's Python platform API. The call path is Rust consumer → `platform-provider` → `platform-pyo3` → generated Python facade → vendor Python implementation. The Rust process runs a Python interpreter for these calls. |
 | Python-to-Rust bindings | Phase 3 | The phase-3 adapter described by this HLD. sonic-utilities commands and tests call familiar `sonic_platform` classes and methods; the PyO3 bindings forward those calls to the Rust implementation and convert the results back to Python. |
-| Rust facade | Phase 1 | The common platform API surface used by Rust daemons. Together with the provider, it lets the same daemon code reach either a Rust implementation or a Python implementation through the bridge, according to the provider configured for the vendor/image. It presents batched device records and actions, such as PSU records, rather than the nested Python object calls used by CLI/tests. |
+| Rust facade | Phase 1 | The shared Rust API surface used by Rust daemons. Together with the provider, it lets the same daemon code reach either a Rust implementation or a Python implementation through the bridge, according to the provider configured for the vendor/image. It presents batched device records and actions, such as PSU records, rather than the nested Python object calls used by CLI/tests. |
 | Platform provider | Phase 1 | The daemon-side backend selection and initialization code in `platform-provider`. It opens either the vendor's native Rust implementation or the PyO3 bridge to its Python implementation. The vendor's Rust implementation is selected at build time; the configured provider selects the call path at runtime. |
 | ObjectFactory | Phase 3 | The construction contract used by shared bindings to obtain a vendor's Rust objects. Think of it as asking the vendor to supply a chassis or another device. `platform-pybindings` defines this contract; NVIDIA supplies its implementation, `NvidiaFactory`, in the vendor extension entry crate. |
 | Native object | Phase 2 | A device object implemented in Rust, such as a Rust `Psu` instance holding its device state and implementing its operations. The Python caller sees a wrapper around this object. |
@@ -155,7 +157,7 @@ The phase-1 `platform-pyo3` bridge implements **Rust → existing Python vendor 
 | R4 | Install the same compatible platform package in host and pmon environments. Check imports and behavior in both, including direct host test helpers. |
 | R5 | Provide shared Rust binding infrastructure in sonic-platform-common for reuse by all vendors moving their implementation of the platform API to Rust. |
 | R6 | Preserve observable CLI/DB/hardware behavior and correct action targets. Keep prompts and CLI formatting at their existing layer. |
-| R7 | Determine Python exposure from the supported Python interface and caller requirements. Expose Rust counterparts of existing public platform APIs, including required vendor-specific interfaces. |
+| R7 | Determine Python exposure from the supported Python interface and caller requirements. Expose Rust counterparts of existing public platform APIs, including required interfaces in the Vendor extension API. |
 
 CPython, sonic-utilities commands and tests and common Python dependencies remain available. Appendix B describes their role in compatibility and any future removal requirements.
 
@@ -181,7 +183,7 @@ Native operations follow the [dispatch summary](#native-method-dispatch). NVIDIA
 
 ![Source ownership, compiled wheel and host/pmon installation](architecture-diagrams/source-ownership-and-build-artifacts.svg)
 
-The repository groups locate each term in its owning source module. Blue boxes implement the Python-facing binding machinery; green boxes contain native operations and values. **Native core** names the common and NVIDIA Rust implementation together.
+The repository groups locate each term in its owning source module. Blue boxes implement the Python-facing binding machinery; green boxes contain native operations and values. **Native core** names the common and NVIDIA Rust implementation together. These implementation blocks describe source ownership: NVIDIA code can implement both Common platform API overrides and implementations of the Vendor extension API.
 
 `ObjectFactory` is the common construction contract; `NvidiaFactory` is its vendor implementation. A **native object** is an actual Rust device instance, such as a PSU. The generated **`PyObject` trait** defines the operations on that Rust object. The binding layer retains that instance through a **Handle** and exposes a separate Python-visible wrapper. **`PyVal`** carries successful native values, including references to other native objects; native errors follow the separate result/error path.
 
@@ -198,7 +200,7 @@ Shared bindings, the common Rust platform API implementation, NVIDIA's Rust impl
 | `sonic_platform_common` Python wheel | Common Python libraries/base classes, the `.pyi` contract files and the facade generated during packaging. |
 | `mlnx_platform_api` binary wheel | The compiled extension containing common PyO3 bindings, common Rust platform API implementation, NVIDIA native code and the NVIDIA module/factory registration. |
 
-Retiring private Python exports leaves this source and linkage relationship intact.
+Retiring Vendor extension API exports after their callers migrate leaves this source and linkage relationship intact.
 
 A separate compiled common wheel would require a runtime binding interface between independently built common and vendor extensions, including native handle ownership, method dispatch and compatible versions. Compile-time composition is the selected design for the minimum-change objective.
 
@@ -240,29 +242,29 @@ An unsupported inherited operation preserves its established empty/default/excep
 
 #### Native method dispatch
 
-Common bindings expose each standard Python platform method once. NVIDIA's registered factory supplies the native object, and Rust trait dispatch on that object selects its vendor override or inherited common implementation. Factory calls and extension initialization have the separate construction and registration responsibilities shown below.
+Shared bindings expose each Python method of the Common platform API once. NVIDIA's registered factory supplies the native object, and Rust trait dispatch on that object selects its vendor override or inherited common implementation. Factory calls and extension initialization have the separate construction and registration responsibilities shown below.
 
 | Python-visible operation | Binding responsibility | Native implementation selected |
 |---|---|---|
-| Standard API with a NVIDIA override, such as `Psu.get_voltage()` | Common `platform-pybindings` wrapper. | NVIDIA's native object override. |
-| Standard API using a common default, such as `Psu.get_status_master_led()` | Common `platform-pybindings` wrapper. | Corresponding operation in the common Rust platform API implementation. |
+| Common platform API with an NVIDIA override, such as `Psu.get_voltage()` | Common `platform-pybindings` wrapper. | NVIDIA's native object override. |
+| Common platform API using a common default, such as `Psu.get_status_master_led()` | Common `platform-pybindings` wrapper. | Corresponding operation in the common Rust platform API implementation. |
 | `Platform().get_chassis()` and supported direct constructors | Shared bindings call NVIDIA's registered `ObjectFactory`. | NVIDIA's native constructors and object graph. |
 | Extension initialization | NVIDIA entry point installs common bindings and registers concrete class metadata and the factory. | The registered factory supplies NVIDIA objects. |
 
-`ObjectFactory` is defined in common and implemented manually by NVIDIA as `NvidiaFactory`. Its `chassis()`, `eeprom()`, `pcie()` and constructor adapters call the corresponding native entry points. This small adapter remains required for the common API after NVIDIA-specific Python helper exports are retired.
+`ObjectFactory` is defined in common and implemented manually by NVIDIA as `NvidiaFactory`. Its `chassis()`, `eeprom()`, `pcie()` and constructor adapters call the corresponding native entry points. This small adapter remains required for the Common platform API after exports from NVIDIA's Vendor extension API are retired.
 
 Native implementation changes that preserve these entry points and the shared method contract reuse the same bindings. Constructor/interface changes require updating the factory adapter or maintained contract/template inputs as applicable. Rebuild the binary wheel whenever its linked Rust implementation changes.
 
-Appendix D identifies transitional helper exports and the consumers to migrate before removing them. Their migration is separate from the factory and class registration required for standard platform API objects.
+Appendix D identifies transitional Vendor extension API exports and the consumers to migrate before removing them. Their migration is separate from the factory and class registration required for standard platform API objects.
 
 
 #### Full API contract and defaults
 
-The bindings expose the complete Rust object interface assumed by this design, including constructors, indexed accessors, method overloads, properties, constants and nested protocol objects. Operations on the generated native object trait (`PyObject`) follow [native method dispatch](#native-method-dispatch); the native value representation (`PyVal`) carries Rust results. The PyO3 layer exposes these native operations and results to Python. Appendix A tracks their implementation gaps.
+The bindings expose the complete Rust object interface assumed by this design, including constructors, indexed accessors, method overloads, properties, constants and nested protocol objects. Operations on the generated native object trait (`PyObject`) follow [native method dispatch](#native-method-dispatch); the native value representation (`PyVal`) carries Rust results. The PyO3 layer exposes these native operations and results to Python. Appendix A tracks their implementation gaps. Python exposure covers both API categories according to their supported contracts and callers. Internal Rust helpers remain internal unless those requirements call for Python exposure.
 
 The PyO3 layer maps native objects to Python-visible wrappers and native values to compatible Python values. For example, a native PSU object becomes a cached Python PSU wrapper, and its numeric voltage result becomes a Python `int` or `float` according to the original method contract. A `PyVal` object reference maps to a cached child wrapper. Validate the class, signature and behavior of each exposed method.
 
-Maintain the authoritative contracts, class policies, templates and generator code in Git. Generate the API mapping, repetitive delegates, metadata and coverage reports during the build. The mapping identifies public Python classes/methods/signatures, native targets, supported/default/unsupported status, constructor state, ownership, result/error shapes and validation cases. Cover every common operation; use Appendix D to track transitional NVIDIA helper consumers.
+Maintain the authoritative contracts, class policies, templates and generator code in Git. Generate the API mapping, repetitive delegates, metadata and coverage reports during the build. The mapping identifies public Python classes/methods/signatures, native targets, supported/default/unsupported status, constructor state, ownership, result/error shapes and validation cases. Cover every Common platform API operation; use Appendix D to track transitional consumers of NVIDIA's Vendor extension API.
 
 Additional capability and exposure policies apply to each operation:
 
@@ -305,7 +307,7 @@ Full replacement of the existing Python platform API requires more than exportin
 | Build and install binary wheels | Target CPython ABI/architecture, compiled root-package layout, common/vendor source dependencies and matching host/pmon installation require integration. | Build/generation/finalization tools and SONiC rules. |
 | Validate Python-visible behavior | Import-only success does not establish complete API compatibility. | Common and vendor binding tests, existing CLI tests and Python platform API tests verify the public contract. |
 
-The vendor entry point can remain small when the common crate owns these reusable mechanisms. Expose vendor-specific public utility APIs and signatures according to their supported caller contracts. Document the caller dependency and test for each additional compatibility mechanism.
+The vendor entry point can remain small when the common crate owns these reusable mechanisms. Expose required interfaces in the Vendor extension API and preserve vendor-specific signatures on Common platform API methods according to their supported caller contracts. Document the caller dependency and test for each additional compatibility mechanism.
 
 The implementation separates binding work from the following native and migration responsibilities:
 
@@ -703,7 +705,7 @@ Measure idle/import peak, repeated enumeration, hotplug, long-running API-server
 
 #### Unit Test cases
 
-1. **Contract inventory:** every common platform API operation and required vendor Python interface is mapped; each entry is native behavior, native inherited default or preserved unsupported behavior. Check required constructors, properties/constants and argument names/defaults as well as methods. Add explicit tests for standard APIs the current platform suite does not exercise. Vendor-specific entries identify a retained consumer or agreed public contract; excluded implementation helpers are recorded separately and do not count as missing required APIs.
+1. **Contract inventory:** every Common platform API operation and required interface in the Vendor extension API is mapped; each entry is native behavior, native inherited default or preserved unsupported behavior. Check required constructors, properties/constants and argument names/defaults as well as methods. Add explicit tests for standard APIs the current platform suite does not exercise. Vendor extension API entries identify a retained consumer or agreed public contract; excluded implementation helpers are recorded separately and do not count as missing required APIs.
 2. **Constructor and inherited-method parity:** compare Python-visible constructor state and inherited-method behavior against the existing Python contract, including empty/populated collections, list/index/count relationships, lazy fields and out-of-range behavior. Validate the original object API rather than relying only on Rust facade error comparisons.
 3. **Reflection and identity:** `inspect.signature()` sees `index` and preserves class/instance signatures, keyword names and defaults. Exercise bound/unbound adapters, supported explicit-owner keyword calls, static singleton access through classes/instances and subclasses, and firmware argument truthiness. Use the actual sonic-mgmt server and existing CLI reflection callers. List/index getters reuse Python wrappers across separate RPC requests; repeated collections preserve supported aliasing; device generation changes cannot redirect retained handles. Verify that devices with duplicate names under different parents retain distinct native handles.
 4. **Conversion/errors:** exact integers, int/float distinctions, `None`, booleans, dict/list/tuple behavior, bytes/bytearray input/output, enum representations, unsupported versus absent/error cases and fixture-visible logging. Cover every class-specific prototype collision such as DPU ID and EEPROM reads.
@@ -743,7 +745,7 @@ These binding/integration and release-readiness gates apply to the complete Rust
 
 #### A.1 Generated coverage and acceptance
 
-The main design assumes the complete common platform API is implemented and exposed with its established supported/default/unsupported behavior. Generate method-level coverage from the current source contracts and native mappings during the build. The report distinguishes mapped native operations, inherited/default behavior, constructor factories, missing native mappings and signature gaps.
+The main design assumes the complete Common platform API is implemented and exposed with its established supported/default/unsupported behavior. Generate method-level coverage from the current source contracts and native mappings during the build. The report distinguishes mapped native operations, inherited/default behavior, constructor factories, missing native mappings and signature gaps.
 
 Use the generated reports as the detailed worklist:
 
@@ -772,7 +774,7 @@ python3 generator/metadata.py --check --report-dir build/pybindings
 | G12 | Python wrapper conformance | Validate inspectable signatures, metadata, exact value conversion, identity, serialization, logging and exceptions using CLI and platform API tests. |
 | G13 | Initialization, callbacks and cleanup | Validate supported constructors, lazy caches, callbacks/registries, resource ownership and shutdown behavior. |
 
-Appendix D separately records NVIDIA helper consumers. Their disposition follows consumer migration; common API coverage remains complete.
+Appendix D separately records consumers of NVIDIA's Vendor extension API. Their disposition follows consumer migration; Common platform API coverage remains complete.
 
 ### Appendix B: Retained Python code and dependencies
 
@@ -861,11 +863,11 @@ The inspected [Rust-xcvrd PR source](https://github.com/sonic-net/sonic-platform
 
 Before NVIDIA retires the temporary Python optics implementation, complete the native protocol exposure, validate the selected application compatibility alternative, and pass its integration and native conformance tests. Enable Rust xcvrd in the selected NVIDIA image, or update any still-selected Python xcvrd class-dependent paths to the same contract. Other vendors can retain their Python platform APIs and Python daemon. Platform packaging remains responsible for provider selection.
 
-### Appendix D: NVIDIA-specific Python consumers and simplification options
+### Appendix D: Vendor extension API consumers and simplification options
 
 #### D.1 Scope and source baseline
 
-This appendix inventories NVIDIA-specific Python interfaces outside the common platform API that retained consumers reference after the platform implementation moves to Rust. The inventory covers production scripts and utilities, sonic-mgmt and their indirect command calls. Calls inside the retiring Python implementation, native Rust internals and implementation unit tests are classified separately.
+This appendix inventories interfaces in NVIDIA's Vendor extension API that retained consumers reference after the platform implementation moves to Rust, together with related constructor, type and signature dependencies. The inventory covers production scripts and utilities, sonic-mgmt and their indirect command calls. Calls inside the retiring Python implementation, native Rust internals and implementation unit tests are classified separately.
 
 The implementation and retained-consumer inventory use the following source revisions:
 
@@ -884,7 +886,7 @@ The following entries are source dependencies. Their execution depends on the se
 
 #### D.2 Retained methods and functions
 
-Sixteen NVIDIA-specific methods/functions have concrete retained Python callers:
+Sixteen methods/functions in NVIDIA's Vendor extension API have concrete retained Python callers:
 
 | Interface | Method/function | Retained caller and purpose |
 |---|---|---|
@@ -924,6 +926,8 @@ The same workflows also depend on the following Python-visible contract:
 | `ComponentCPLD` and `ComponentBMC` type objects | Pending-firmware installer uses exact `type(component) == ...` comparisons for update sequencing. This concrete-type dependency is separate from the CMIS/SFF checks addressed by Appendix C. |
 | `install_firmware(image_path, allow_reboot=False)` | Pending-firmware installer supplies the NVIDIA-specific keyword for its other components. The common `ComponentBase.install_firmware()` signature accepts `image_path`. |
 
+`install_firmware()` remains a Common platform API method; its NVIDIA-specific keyword is an additional signature dependency for the retained caller.
+
 The pending-firmware installer is shipped through `platform/mellanox/install-pending-fw.mk` and the host installation template. Its archive handling, component identity and keyword-signature dependencies must be covered while that production entry point remains supported.
 
 **Firmware migration gate:** preserve the pending-firmware installer's MPFA interface until that entry point is migrated. Its archive extraction, metadata/path access, component identity and firmware keyword dependencies are part of this transition.
@@ -935,36 +939,36 @@ The pending-firmware installer is shipped through `platform/mellanox/install-pen
 | Direct method calls | The inspected sonic-mgmt sources contain no direct `DeviceDataManager`, `get_platform_name()` or `DpuCtlPlat` calls. |
 | Indirect component reporting | The [log-analyzer helper][NV-MGMT-LOG] invokes `get_component_versions.py` on the DUT. The Mellanox command entry point reaches the DeviceDataManager reporting methods in D.2. DPU component-version tests also invoke this command, with a separate BlueField package/provider path. |
 | Conditional module import | The [thermal test helper][NV-MGMT-THERMAL] executes `from sonic_platform import thermal_updater`. Import success controls whether its thermal mocker excludes ASIC and SFP temperatures from expected results. Preserve a suitable compatibility import or update this capability probe for the Rust implementation. |
-| Common platform API tests | Module methods such as `get_midplane_ip()`, `is_midplane_reachable()`, `get_dpu_id()` and `get_reboot_cause()` belong to the common API. They retain full shared-binding coverage. |
+| Common platform API tests | Module methods such as `get_midplane_ip()`, `is_midplane_reachable()`, `get_dpu_id()` and `get_reboot_cause()` belong to the Common platform API, including NVIDIA overrides. They retain full shared-binding coverage. |
 
-The thermal module probe invokes no NVIDIA-specific method, but its result affects test behavior and belongs in the migration checklist.
+The thermal module probe invokes no Vendor extension API method, but its result affects test behavior and belongs in the migration checklist.
 
-#### D.5 Interfaces outside the retained NVIDIA-specific surface
+#### D.5 Interfaces outside the retained Vendor extension API surface
 
-The following distinctions keep binding scope aligned with the supported callers:
+The following distinctions keep binding scope aligned with the supported callers. Classify direct and nested interfaces by their declarations in `sonic_platform_base`; implementation location and vendor registration describe ownership rather than API category:
 
 - `DeviceDataManager.get_platform_name()` is used inside the original Python implementation. The inspected retained Python consumers and sonic-mgmt have no direct call to it. Rust internals call the native helper directly. `get_asic_count()` is a verified transitional helper dependency for component reporting.
 - No retained external Python caller was found for the NVIDIA-only DPU helpers `get_chassis_db_conn()`, `get_midplane_interface()`, `get_hw_mgmt_id()` or `get_temperature_dict()` in the inspected sources. Their native implementation requirements remain a separate concern.
 - The scan found no retained external references to standalone NVIDIA LED/VPD/inotify helpers, PSU-voltage workaround wrappers, vendor table-helper modules or `sonic_platform.utils`. Their internal Rust behavior can remain behind supported platform methods.
-- `Pcie(platform_path)` uses vendor module registration, while `get_pcie_device()`, `get_pcie_check()` and `dump_conf_yaml()` belong to the common PCIe utility contract. Chassis EEPROM `read_eeprom()` and `decode_eeprom()` likewise remain part of common coverage.
-- NVIDIA overrides of standard getters, object traversal, module power/midplane methods and common BMC/SED/cooling APIs retain their common bindings.
-- Temporary legacy optics uses its own Python implementation graph until native optics passes acceptance. Track that dependency separately from the final vendor-helper export surface.
+- `Pcie(platform_path)` uses vendor module registration, while `get_pcie_device()`, `get_pcie_check()` and `dump_conf_yaml()` belong to the Common platform API PCIe utility contract. Chassis EEPROM `read_eeprom()` and `decode_eeprom()` likewise remain part of Common platform API coverage.
+- NVIDIA overrides of standard getters, object traversal, module power/midplane methods and common BMC/SED/cooling APIs remain part of the Common platform API and retain their common bindings.
+- Temporary legacy optics uses its own Python implementation graph until native optics passes acceptance. Track that dependency separately from the final Vendor extension API export surface.
 
-#### D.6 Simplification after migrating all NVIDIA-specific Python callers
+#### D.6 Simplification after migrating callers of NVIDIA's Vendor extension API
 
 Removing these interfaces from Python exposure requires migration of their callers: platform startup, component reporting, BFB installation/reset, Python dpuctl and pending-firmware installation. The thermal test capability probe also needs an explicit disposition. Native Rust helpers and hardware behavior remain available to the Rust implementation.
 
 | HLD area | Simplification after caller migration | Required design that remains |
 |---|---|---|
-| Binding scope and ownership | Limit Python exposure to the common platform contract; remove the retained vendor-helper interface list and helper-specific ownership requirements. | NVIDIA entry point, native factory and concrete-class registration supply the objects used by shared bindings. |
-| Architecture | Remove the transitional Python-facing vendor-helper adapters after their callers migrate. | The standard PSU walkthroughs and diagrams, native factory and concrete-class registration remain. Shared bindings dispatch standard methods to NVIDIA overrides or the common Rust platform API implementation. |
+| Binding scope and ownership | Limit Python exposure to the Common platform API; remove the retained Vendor extension API inventory and extension-specific ownership requirements. | NVIDIA entry point, native factory and concrete-class registration supply the objects used by shared bindings. |
+| Architecture | Remove the transitional Python-facing Vendor extension API adapters after their callers migrate. | The standard PSU walkthroughs and diagrams, native factory and concrete-class registration remain. Shared bindings dispatch standard methods to NVIDIA overrides or the common Rust platform API implementation. |
 | Device-data bindings | Remove the DeviceDataManager Python wrapper and DpuInterfaceEnum exposure once startup/reporting/BFB consumers use replacement interfaces. | Native configuration and device-data operations used by the platform implementation. |
 | DPU control bindings | Remove the DpuCtlPlat Python controller, its indication properties, verbosity interface and `use_logger()` hook after dpuctl and BFB migration. | Native DPU control behavior and standard module APIs. Shared GIL/callback handling continues wherever other supported interfaces require it. |
 | Firmware helper bindings | Remove the MPFA Python wrapper after migrating the pending-firmware installer. Its exact-component-type checks and vendor firmware keyword requirements can also be retired with that workflow. | Common component firmware APIs and the native firmware implementation. |
-| Tests and compatibility metadata | Remove helper-specific export/signature/property/logger tests and corresponding metadata. Add acceptance tests for the replacement caller workflows. | Complete common API conformance, object identity, nested objects, conversions and supported constructor tests. |
-| Packaging and deployment | Remove helper-export registrations and any dependencies used exclusively by those exports. | Compiled extension packaging, target ABI/architecture checks, host/pmon installation and rollback. |
+| Tests and compatibility metadata | Remove Vendor extension API export/signature/property/logger tests and corresponding metadata. Add acceptance tests for the replacement caller workflows. | Complete Common platform API conformance, object identity, nested objects, conversions and supported constructor tests. |
+| Packaging and deployment | Remove Vendor extension API export registrations and any dependencies used exclusively by those exports. | Compiled extension packaging, target ABI/architecture checks, host/pmon installation and rollback. |
 
-The common-only Python interface is reached when the workflows in D.2–D.3 use supported replacements. Transitional helper exports preserve those workflows during migration. Full common API coverage, wrapper lifetime/identity handling and packaging remain required throughout.
+The Python interface exposes only the Common platform API when the workflows in D.2–D.3 use supported replacements. Transitional Vendor extension API exports preserve those workflows during migration. Full Common platform API coverage, wrapper lifetime/identity handling and packaging remain required throughout.
 
 ### References
 
