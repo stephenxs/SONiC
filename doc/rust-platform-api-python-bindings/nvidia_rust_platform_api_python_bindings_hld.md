@@ -79,7 +79,7 @@ Phases below identify when each component or abstraction is introduced in this c
 | Rust-to-Python bridge | Phase 1 | The phase-1 adapter that lets a Rust daemon use a vendor's Python platform API. The call path is Rust consumer → `platform-provider` → `platform-pyo3` → generated Python facade → vendor Python implementation. The Rust process runs a Python interpreter for these calls. |
 | Python-to-Rust bindings | Phase 3 | The phase-3 adapter described by this HLD. sonic-utilities commands and tests call familiar `sonic_platform` classes and methods; the PyO3 bindings forward those calls to the Rust implementation and convert the results back to Python. |
 | Flat facade | Phase 1 | The common platform API surface used by Rust daemons. Together with the provider, it lets the same daemon code reach either a Rust implementation or a Python implementation through the bridge, according to the provider configured for the vendor/image. It presents batched device records and actions, such as PSU records, rather than the nested Python object calls used by CLI/tests. |
-| Platform provider | Phase 1 | The selection and initialization code behind the Rust daemon API. It opens either the vendor's native Rust implementation or the PyO3 bridge to its Python implementation. The vendor's Rust implementation is selected at build time; the configured provider selects the call path at runtime. |
+| Platform provider | Phase 1 | The daemon-side backend selection and initialization code in `platform-provider`. It opens either the vendor's native Rust implementation or the PyO3 bridge to its Python implementation. The vendor's Rust implementation is selected at build time; the configured provider selects the call path at runtime. |
 | ObjectFactory | Phase 3 | The construction contract used by shared bindings to obtain a vendor's Rust objects. Think of it as asking the vendor to supply a chassis or another device. `platform-pybindings` defines this contract; NVIDIA supplies its implementation, `NvidiaFactory`, in the vendor extension entry crate. |
 | Native object | Phase 2 | A device object implemented in Rust, such as a Rust `Psu` instance holding its device state and implementing its operations. The Python caller sees a wrapper around this object. |
 | Generated native object trait (`PyObject`) | Phase 2 | The generated Rust list of operations that native device objects implement, such as `get_voltage()`, with common defaults where applicable. A Rust trait is an interface describing supported operations. [Native method dispatch](#native-method-dispatch) describes how these operations are selected. Here `PyObject` names this internal Rust interface; the Python-visible object is the wrapper. Appendix A records remaining coverage work. |
@@ -200,7 +200,7 @@ Shared bindings, the common Rust platform API implementation, NVIDIA's Rust impl
 
 Retiring private Python exports leaves this source and linkage relationship intact.
 
-A separate compiled common wheel would require a runtime provider interface between independently built common and vendor extensions, including native handle ownership, method dispatch and compatible versions. Compile-time composition is the selected design for the minimum-change objective.
+A separate compiled common wheel would require a runtime binding interface between independently built common and vendor extensions, including native handle ownership, method dispatch and compatible versions. Compile-time composition is the selected design for the minimum-change objective.
 
 The Python extension depends on CPython in processes already running Python. Native Rust daemons link their own direct native path; they do not link/initialize the extension.
 
@@ -649,7 +649,7 @@ Inspect the built wheel and declare its required native libraries/tools for host
 
 #### Operational behavior, serviceability and rollout
 
-There is no new service to start, DB schema to migrate or operator provider setting. Report import/ABI/provider construction errors clearly; add an internal diagnostic identifying binding/core versions and backend for tests without exposing hardware secrets. Native exceptions retain expected Python classes and fixture-visible log behavior. Existing CLI prompts/output remain in the CLI.
+There is no new service to start, DB schema to migrate or operator provider setting. Report import, ABI and object-factory construction errors clearly; add an internal diagnostic identifying binding/core versions and backend for tests without exposing hardware secrets. Native exceptions retain expected Python classes and fixture-visible log behavior. Existing CLI prompts/output remain in the CLI.
 
 A Rust-backed platform package must not fall back to or import NVIDIA's old Python implementation of the platform API. Maintain native cancellation, resource cleanup and existing lock paths. No changes to network access privileges, sysfs ownership or container privileges are required merely for PyO3.
 

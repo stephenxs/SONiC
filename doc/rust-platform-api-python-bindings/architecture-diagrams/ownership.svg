@@ -33,7 +33,7 @@
 <tspan x="1080.0" dy="0">sonic-buildimage</tspan>
 <tspan x="1080.0" dy="29.4">mlnx-platform-api-pyo3 — vendor entry</tspan>
 <tspan x="1080.0" dy="29.4">NvidiaFactory implements ObjectFactory</tspan>
-<tspan x="1080.0" dy="29.4">Registers the provider and concrete classes</tspan>
+<tspan x="1080.0" dy="29.4">Registers object factory and concrete classes</tspan>
 <tspan x="1080.0" dy="29.4">Supplies native objects to the shared bindings</tspan>
 </text>
 <polyline class="edge" points="780,265 660,265" />
