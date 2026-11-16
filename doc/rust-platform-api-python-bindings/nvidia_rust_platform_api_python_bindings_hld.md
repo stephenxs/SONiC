@@ -540,10 +540,12 @@ Validate this module/package layout in an isolated prototype before broad bindin
 
 Expose the native transceiver API returned by `get_xcvr_api()` through a Python-visible wrapper. The wrapper delegates supported operations to the Rust implementation and retains its native handle and nested objects. Proposed changes to retained Python applications are documented in Appendix C.
 
+The following diagram expands the same illustrative `XcvrProtocolPy` wrapper shown in Class-level design for a CMIS-backed example. `RustCmisProtocol` represents the concrete native CMIS implementation. The wrapper holds `native_cmis_handle`, a separate retained reference to that implementation. Class names are illustrative; the listed methods describe this CMIS example.
+
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"darkMode":false,"background":"#F8FAFC","primaryColor":"#F1F5F9","primaryTextColor":"#0F172A","primaryBorderColor":"#64748B","secondaryColor":"#F1F5F9","tertiaryColor":"#F8FAFC","lineColor":"#475569","textColor":"#0F172A","mainBkg":"#F1F5F9","nodeBorder":"#64748B","clusterBkg":"#F8FAFC","clusterBorder":"#94A3B8","titleColor":"#0F172A","edgeLabelBackground":"#F8FAFC","actorBkg":"#F8FAFC","actorBorder":"#64748B","actorTextColor":"#0F172A","actorLineColor":"#64748B","signalColor":"#475569","signalTextColor":"#0F172A","labelBoxBkgColor":"#F8FAFC","labelTextColor":"#0F172A","noteBkgColor":"#F1F5F9","noteTextColor":"#0F172A","noteBorderColor":"#64748B"},"themeCSS":"& { background-color: #F8FAFC; }"}}%%
 classDiagram
-    class RustProtocolPyHandle {
+    class XcvrProtocolPy {
         <<RustPyO3>>
         native_cmis_handle
         is_flat_memory()
@@ -560,10 +562,10 @@ classDiagram
         cached_xcvr_wrapper
         get_xcvr_api()
     }
-    SfpPy --> RustProtocolPyHandle
-    RustProtocolPyHandle --> RustCmisProtocol
+    SfpPy --> XcvrProtocolPy
+    XcvrProtocolPy --> RustCmisProtocol
     style RustCmisProtocol fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px
-    style RustProtocolPyHandle fill:#DBEAFE,stroke:#2563EB,color:#0F172A,stroke-width:2px
+    style XcvrProtocolPy fill:#DBEAFE,stroke:#2563EB,color:#0F172A,stroke-width:2px
     style SfpPy fill:#DBEAFE,stroke:#2563EB,color:#0F172A,stroke-width:2px
 ```
 
