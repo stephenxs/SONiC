@@ -349,7 +349,7 @@ classDiagram
         <<Python>>
         invoke_platform_api()
     }
-    class VendorObjectFactory {
+    class ObjectFactory {
         <<Rust>>
         open_platform(context)
         open_chassis(context)
@@ -411,7 +411,7 @@ classDiagram
         retained_python_objects
     }
     PythonPlatformConsumer --> PlatformPy
-    VendorObjectFactory <|.. NvidiaObjectFactory
+    ObjectFactory <|.. NvidiaObjectFactory
     NvidiaObjectFactory --> NativeChassis
     PlatformPy *-- ChassisPy
     ChassisPy o-- ComponentPy
@@ -423,7 +423,7 @@ classDiagram
     SfpPy --> XcvrProtocolPy
     XcvrProtocolPy --> NativeXcvrProtocol
     style PythonPlatformConsumer fill:#FEF3C7,stroke:#B45309,color:#0F172A,stroke-width:2px
-    style VendorObjectFactory fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px
+    style ObjectFactory fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px
     style NvidiaObjectFactory fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px
     style NativeChassis fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px
     style NativeComponent fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px
