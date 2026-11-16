@@ -32,7 +32,7 @@
 | 0.4 | 2026-11-04 | Standardized all diagrams: Rust green, PyO3 bindings blue, Python amber and infrastructure grey; embedded the legend in the architecture chart and specified a light slate canvas for dark/light viewers. |
 | 0.5 | 2026-11-04 | Simplified prose and removed unnecessary negative clauses and workspace-specific descriptions while preserving technical requirements. |
 | 0.6 | 2026-11-04 | Clarified common versus NVIDIA binding ownership with a vendor-specific call example, and consolidated diagram legends. |
-| 0.7 | 2026-11-04 | Aligned binding scope with the complete Common platform API and the interfaces in the Vendor extension API required by retained Python consumers; native implementation helpers remain internal unless explicitly required. |
+| 0.7 | 2026-11-04 | Aligned binding scope with the complete Common platform API and the interfaces in the Vendor extension API required by retained Python applications; native implementation helpers remain internal unless explicitly required. |
 | 0.8 | 2026-11-05 | Added Appendix D with the retained inventory of NVIDIA's Vendor extension API, sonic-mgmt dependencies, pending-firmware consumer correction and simplification options. |
 | 0.9 | 2026-11-05 | Clarified requirements, generated signatures, factory ownership, wheel composition and lifecycle examples; documented build-time generation using the current implementation and replaced review narratives with design descriptions. |
 | 0.10 | 2026-11-07 | Converted runtime and ownership overviews to layered Mermaid block diagrams, preserving the common color legend and source/runtime responsibilities. |
@@ -52,7 +52,41 @@
 
 ### Scope
 
-This HLD addresses phase 3 for NVIDIA by providing a Python-compatible entry point to its Rust implementation of the platform API so existing sonic-utilities commands, platform API tests and other supported consumers can continue using `sonic_platform` after NVIDIA's Python implementation of the platform API is removed.
+#### Background
+
+NVIDIA is moving its implementation of the platform API from Python to Rust. Community sonic-utilities commands and sonic-mgmt still use the Python platform API interface. Exposing the Rust implementation through that interface allows NVIDIA to retire its Python implementation instead of maintaining two implementations for different applications.
+
+##### Rust conversion phases
+
+The Rust conversion has three phases. The phases describe the migration path for a platform; vendors can progress at different speeds and may continue using a Python implementation of the platform API.
+
+| Phase | Change | Platform API call path |
+|---|---|---|
+| **1. Convert platform daemons to Rust** | Rust daemons use a common Rust platform API interface backed by the vendor's existing Python implementation. PyO3 provides the bridge to that implementation. | Rust platform daemon → Rust API/provider → PyO3 bridge → Python implementation of the platform API. |
+| **2. Convert the platform API to Rust** | The vendor implements its platform API in Rust. Rust daemons use the native Rust provider. | Rust platform daemon → Rust API/provider → Rust implementation of the platform API. |
+| **3. Retire the Python implementation of the platform API** | Expose the Rust implementation through Python-compatible PyO3 bindings so sonic-utilities commands, sonic-mgmt and other supported applications can continue using the platform API. Rust daemons continue using the native Rust path. | Python application → Python platform API interface implemented with PyO3 → Rust implementation of the platform API. |
+
+##### Architecture across conversion phases
+
+The following hierarchy charts compare the original architecture with the three conversion phases. The compact legend below **Before** applies to all architecture figures. Colors identify the implementation or binding direction; the blocks show applications and the API layers they use.
+
+| Before | Phase 1 — Convert platform daemons |
+|---|---|
+| ![Original platform architecture with shared color legend](architecture-diagrams/migration-before.svg) | ![Phase 1 platform daemons use the existing API through PyO3](architecture-diagrams/migration-phase-1.svg) |
+
+**Phase 1:** Platform daemons use the phase-1 bridge to reach the existing platform implementation. sonic-utilities continues using that implementation directly.
+
+**Phase 2:** The Rust API provider selects the configured vendor backend. For platforms retaining a Python implementation, daemons use the purple PyO3 bridge and the existing Python platform API. For Rust-based platforms (e.g. NVIDIA), daemons use the native Rust implementation while sonic-utilities continues using the coexisting Python implementation. Transparent outlines identify the two platform groups, each with its own vendor-specific hardware interfaces.
+
+| Phase 2 — Convert the platform API | Phase 3 — Retire the Python platform API implementation |
+|---|---|
+| ![Phase 2 provider supports Python-based and Rust-based platform groups](architecture-diagrams/migration-phase-2.svg) | ![Phase 3 provider supports both platform groups while Rust-based platforms (e.g. NVIDIA) share a native API](architecture-diagrams/migration-phase-3.svg) |
+
+**Phase 3:** The Rust API provider continues supporting both vendor backends. Platforms retaining a Python implementation keep using the purple phase-1 bridge. For Rust-based platforms (e.g. NVIDIA), daemons use the native Rust implementation directly and sonic-utilities accesses that same implementation through the blue Python-compatible PyO3 bindings. These platforms retire their Python implementation; Python-based platforms retain theirs. Each group keeps its own vendor-specific hardware interfaces.
+
+#### Scope of this design
+
+This design covers only phase 3 for NVIDIA: Python-facing PyO3 bindings over NVIDIA's Rust implementation of the platform API. Phases 1 and 2 provide migration background. The bindings let existing sonic-utilities commands, platform API tests and other supported applications continue using `sonic_platform` after NVIDIA's Python implementation of the platform API is removed.
 
 **Design assumption:** all NVIDIA platform API functionality, including the common base behavior it uses, is implemented in Rust. PyO3 exposes the complete Python interface of the Common platform API. Appendix D identifies interfaces in NVIDIA's Vendor extension API retained during consumer migration. APIs unsupported by the platform retain their established unsupported/default behavior. Appendix A tracks remaining implementation gaps.
 
@@ -97,38 +131,6 @@ Phases below identify when each component or abstraction is introduced in this c
 
 ### Overview
 
-#### Background
-
-NVIDIA is moving its implementation of the platform API from Python to Rust. Community sonic-utilities commands and sonic-mgmt still use the Python platform API interface. Exposing the Rust implementation through that interface allows NVIDIA to retire its Python implementation instead of maintaining two implementations for different consumers.
-
-#### Rust conversion phases
-
-The Rust conversion has three phases. The phases describe the migration path for a platform; vendors can progress at different speeds and may continue using a Python implementation of the platform API.
-
-| Phase | Change | Platform API call path |
-|---|---|---|
-| **1. Convert platform daemons to Rust** | Rust daemons use a common Rust platform API interface backed by the vendor's existing Python implementation. PyO3 provides the bridge to that implementation. | Rust platform daemon → Rust API/provider → PyO3 bridge → Python implementation of the platform API. |
-| **2. Convert the platform API to Rust** | The vendor implements its platform API in Rust. Rust daemons use the native Rust provider. | Rust platform daemon → Rust API/provider → Rust implementation of the platform API. |
-| **3. Retire the Python implementation of the platform API** | Expose the Rust implementation through Python-compatible PyO3 bindings so sonic-utilities commands, sonic-mgmt and other supported consumers can continue using the platform API. Rust daemons continue using the native Rust path. | Python consumer → Python platform API interface implemented with PyO3 → Rust implementation of the platform API. |
-
-#### Architecture across conversion phases
-
-The following hierarchy charts compare the original architecture with the three conversion phases. The compact legend below **Before** applies to all architecture figures. Colors identify the implementation or binding direction; the blocks show applications and the API layers they use.
-
-| Before | Phase 1 — Convert platform daemons |
-|---|---|
-| ![Original platform architecture with shared color legend](architecture-diagrams/migration-before.svg) | ![Phase 1 platform daemons use the existing API through PyO3](architecture-diagrams/migration-phase-1.svg) |
-
-**Phase 1:** Platform daemons use the phase-1 bridge to reach the existing platform implementation. sonic-utilities continues using that implementation directly.
-
-**Phase 2:** The Rust API provider selects the configured vendor backend. For platforms retaining a Python implementation, daemons use the purple PyO3 bridge and the existing Python platform API. For Rust-based platforms (e.g. NVIDIA), daemons use the native Rust implementation while sonic-utilities continues using the coexisting Python implementation. Transparent outlines identify the two platform groups, each with its own vendor-specific hardware interfaces.
-
-| Phase 2 — Convert the platform API | Phase 3 — Retire the Python platform API implementation |
-|---|---|
-| ![Phase 2 provider supports Python-based and Rust-based platform groups](architecture-diagrams/migration-phase-2.svg) | ![Phase 3 provider supports both platform groups while Rust-based platforms (e.g. NVIDIA) share a native API](architecture-diagrams/migration-phase-3.svg) |
-
-**Phase 3:** The Rust API provider continues supporting both vendor backends. Platforms retaining a Python implementation keep using the purple phase-1 bridge. For Rust-based platforms (e.g. NVIDIA), daemons use the native Rust implementation directly and sonic-utilities accesses that same implementation through the blue Python-compatible PyO3 bindings. These platforms retire their Python implementation; Python-based platforms retain theirs. Each group keeps its own vendor-specific hardware interfaces.
-
 #### Platform API interfaces
 
 Three interfaces must be distinguished:
@@ -169,7 +171,7 @@ Repository names appear first in PyO3 module blocks. The native core represents 
 
 ##### NVIDIA
 
-The three Python consumer blocks are peers: sonic-utilities, host Python tools and the pmon API server each load the compiled platform package. Host Python tools primarily include NVIDIA utilities under `platform/mellanox/platform-utils/`, such as component-version reporting and BFB installation/reset, together with platform startup scripts and sonic-mgmt helpers that import the host’s `sonic_platform` package directly. These host consumers use the host package; the API server uses the package in pmon. The Rust platform daemons use the Rust facade; the platform provider selects and initializes its backend.
+The three Python application blocks are peers: sonic-utilities, host Python tools and the pmon API server each load the compiled platform package. Host Python tools primarily include NVIDIA utilities under `platform/mellanox/platform-utils/`, such as component-version reporting and BFB installation/reset, together with platform startup scripts and sonic-mgmt helpers that import the host’s `sonic_platform` package directly. These host applications use the host package; the API server uses the package in pmon. The Rust platform daemons use the Rust facade; the platform provider selects and initializes its backend.
 
 ![NVIDIA platform API runtime architecture](architecture-diagrams/nvidia-runtime.svg)
 
@@ -347,7 +349,7 @@ Class stereotypes distinguish `<<Python>>`, `<<Rust>>` and `<<RustPyO3>>`. The `
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"darkMode":false,"background":"#F8FAFC","primaryColor":"#F1F5F9","primaryTextColor":"#0F172A","primaryBorderColor":"#64748B","secondaryColor":"#F1F5F9","tertiaryColor":"#F8FAFC","lineColor":"#475569","textColor":"#0F172A","mainBkg":"#F1F5F9","nodeBorder":"#64748B","clusterBkg":"#F8FAFC","clusterBorder":"#94A3B8","titleColor":"#0F172A","edgeLabelBackground":"#F8FAFC","actorBkg":"#F8FAFC","actorBorder":"#64748B","actorTextColor":"#0F172A","actorLineColor":"#64748B","signalColor":"#475569","signalTextColor":"#0F172A","labelBoxBkgColor":"#F8FAFC","labelTextColor":"#0F172A","noteBkgColor":"#F1F5F9","noteTextColor":"#0F172A","noteBorderColor":"#64748B"},"themeCSS":"& { background-color: #F8FAFC; }"}}%%
 classDiagram
-    class PythonPlatformConsumer {
+    class PythonPlatformConsumer["Python platform application"] {
         <<Python>>
         invoke_platform_api()
     }
@@ -947,7 +949,7 @@ The thermal module probe invokes no Vendor extension API method, but its result 
 
 The following distinctions keep binding scope aligned with the supported callers. Classify direct and nested interfaces by their declarations in `sonic_platform_base`; implementation location and vendor registration describe ownership rather than API category:
 
-- `DeviceDataManager.get_platform_name()` is used inside the original Python implementation. The inspected retained Python consumers and sonic-mgmt have no direct call to it. Rust internals call the native helper directly. `get_asic_count()` is a verified transitional helper dependency for component reporting.
+- `DeviceDataManager.get_platform_name()` is used inside the original Python implementation. The inspected retained Python applications and sonic-mgmt have no direct call to it. Rust internals call the native helper directly. `get_asic_count()` is a verified transitional helper dependency for component reporting.
 - No retained external Python caller was found for the NVIDIA-only DPU helpers `get_chassis_db_conn()`, `get_midplane_interface()`, `get_hw_mgmt_id()` or `get_temperature_dict()` in the inspected sources. Their native implementation requirements remain a separate concern.
 - The scan found no retained external references to standalone NVIDIA LED/VPD/inotify helpers, PSU-voltage workaround wrappers, vendor table-helper modules or `sonic_platform.utils`. Their internal Rust behavior can remain behind supported platform methods.
 - `Pcie(platform_path)` uses vendor module registration, while `get_pcie_device()`, `get_pcie_check()` and `dump_conf_yaml()` belong to the Common platform API PCIe utility contract. Chassis EEPROM `read_eeprom()` and `decode_eeprom()` likewise remain part of Common platform API coverage.
