@@ -10,14 +10,14 @@
 <rect x="760" y="80" width="640" height="630" rx="22" fill="#E8EDF3" stroke="#94A3B8" stroke-width="1.5"/>
 <text x="780" y="110" text-anchor="start" font-size="19" font-weight="700"><tspan x="780" dy="0">sonic-buildimage: platform/mellanox/</tspan></text>
 <rect x="60" y="145" width="600" height="205" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
-<text x="360.0" y="209.0" text-anchor="middle" font-size="22"><tspan x="360.0" dy="0">platform-pybindings</tspan><tspan x="360.0" dy="30.799999999999997">ObjectFactory trait / Python-visible wrappers</tspan><tspan x="360.0" dy="30.799999999999997">Handle / Registry / object keys</tspan><tspan x="360.0" dy="30.799999999999997">Typed delegates / value conversion</tspan></text>
+<text x="360.0" y="185" text-anchor="middle" font-size="21"><tspan x="360.0" dy="0">platform-pybindings</tspan><tspan x="360.0" dy="29">Common platform API method exposure</tspan><tspan x="360.0" dy="29">ObjectFactory trait / Python-visible wrappers</tspan><tspan x="360.0" dy="29">Handle / Registry / object keys</tspan><tspan x="360.0" dy="29">Typed delegates / value conversion</tspan></text>
 <rect x="780" y="145" width="600" height="205" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
-<text x="1080.0" y="209.0" text-anchor="middle" font-size="22"><tspan x="1080.0" dy="0">mlnx-platform-api-pyo3</tspan><tspan x="1080.0" dy="30.799999999999997">NVIDIA module entry</tspan><tspan x="1080.0" dy="30.799999999999997">NvidiaFactory implementation</tspan><tspan x="1080.0" dy="30.799999999999997">Concrete-class registration</tspan></text>
+<text x="1080.0" y="185" text-anchor="middle" font-size="21"><tspan x="1080.0" dy="0">mlnx-platform-api-pyo3</tspan><tspan x="1080.0" dy="29">Vendor extension API exports</tspan><tspan x="1080.0" dy="29">NVIDIA module entry</tspan><tspan x="1080.0" dy="29">NvidiaFactory implementation</tspan><tspan x="1080.0" dy="29">Concrete-class registration</tspan></text>
 <rect x="60" y="420" width="600" height="180" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2"/>
 <text x="360.0" y="486.9" text-anchor="middle" font-size="22"><tspan x="360.0" dy="0">platform-base</tspan><tspan x="360.0" dy="30.799999999999997">Generated PyObject trait / PyVal</tspan><tspan x="360.0" dy="30.799999999999997">Common Rust platform API implementation</tspan></text>
 <rect x="780" y="420" width="600" height="180" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2"/>
-<text x="1080.0" y="486.9" text-anchor="middle" font-size="22"><tspan x="1080.0" dy="0">mlnx-platform-api-rs</tspan><tspan x="1080.0" dy="30.799999999999997">Native NVIDIA objects / vendor overrides</tspan><tspan x="1080.0" dy="30.799999999999997">ClassSpec constructor catalog</tspan></text>
-<text x="360" y="665" text-anchor="middle" font-size="19"><tspan x="360" dy="0">Maintained contracts and generators</tspan><tspan x="360" dy="26.599999999999998">produce Rust binding code during the build.</tspan></text>
+<text x="1080.0" y="486.9" text-anchor="middle" font-size="22"><tspan x="1080.0" dy="0">mlnx-platform-api-rs</tspan><tspan x="1080.0" dy="30.799999999999997">Native NVIDIA objects / vendor overrides</tspan><tspan x="1080.0" dy="30.799999999999997">ClassSpec: classes and constructors</tspan></text>
+<text x="360" y="665" text-anchor="middle" font-size="19"><tspan x="360" dy="0">Common contract + class policies + generator</tspan><tspan x="360" dy="26.599999999999998">select and generate Common platform API exports.</tspan></text>
 <rect x="780" y="625" width="600" height="60" rx="12" fill="#F1F5F9" stroke="#64748B" stroke-width="2"/>
 <text x="1080.0" y="662.35" text-anchor="middle" font-size="21"><tspan x="1080.0" dy="0">Packaging / image integration rules</tspan></text>
 <polyline class="edge" points="360,710 360,760 720,760 720,850"/>
@@ -28,9 +28,9 @@
 <rect x="60" y="910" width="1320" height="215" rx="22" fill="#E8EDF3" stroke="#94A3B8" stroke-width="1.5"/>
 <text x="80" y="940" text-anchor="start" font-size="19" font-weight="700"><tspan x="80" dy="0">sonic_platform.&lt;extension-suffix&gt;.so</tspan></text>
 <rect x="80" y="960" width="620" height="65" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
-<text x="390.0" y="999.85" text-anchor="middle" font-size="21"><tspan x="390.0" dy="0">NVIDIA entry / factory / class registration</tspan></text>
+<text x="390.0" y="985" text-anchor="middle" font-size="19"><tspan x="390.0" dy="0">NVIDIA entry / Vendor extension API exports</tspan><tspan x="390.0" dy="25">NvidiaFactory / concrete-class registration</tspan></text>
 <rect x="740" y="960" width="620" height="65" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
-<text x="1050.0" y="999.85" text-anchor="middle" font-size="21"><tspan x="1050.0" dy="0">Shared PyO3 wrappers / delegates / conversions</tspan></text>
+<text x="1050.0" y="985" text-anchor="middle" font-size="19"><tspan x="1050.0" dy="0">Shared Common platform API method bindings</tspan><tspan x="1050.0" dy="25">Wrappers / delegates / conversions</tspan></text>
 <rect x="80" y="1045" width="1280" height="55" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2"/>
 <text x="720.0" y="1080.2" text-anchor="middle" font-size="22"><tspan x="720.0" dy="0">Common Rust implementation + NVIDIA Rust implementation</tspan></text>
 <text x="720" y="1165" text-anchor="middle" font-size="20"><tspan x="720" dy="0">Wheel metadata</tspan></text>

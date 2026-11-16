@@ -39,17 +39,18 @@
 <tspan x="60" dy="0">Compiled sonic_platform extension — binding modules</tspan>
 </text>
 <rect x="60" y="325" width="330" height="145" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2" />
-<text x="225.0" y="364.25" text-anchor="middle" font-size="19.0">
+<text x="225.0" y="350" text-anchor="middle" font-size="17">
 <tspan x="225.0" dy="0">sonic-buildimage</tspan>
-<tspan x="225.0" dy="26.599999999999998">NVIDIA module entry</tspan>
-<tspan x="225.0" dy="26.599999999999998">ObjectFactory adapter</tspan>
-<tspan x="225.0" dy="26.599999999999998">Class registration</tspan>
+<tspan x="225.0" dy="23.8">NVIDIA module entry</tspan>
+<tspan x="225.0" dy="23.8">Vendor extension API exports</tspan>
+<tspan x="225.0" dy="23.8">ObjectFactory adapter</tspan>
+<tspan x="225.0" dy="23.8">Class registration</tspan>
 </text>
 <rect x="480" y="325" width="470" height="145" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2" />
 <text x="715.0" y="364.25" text-anchor="middle" font-size="19.0">
 <tspan x="715.0" dy="0">sonic-platform-common</tspan>
 <tspan x="715.0" dy="26.599999999999998">shared platform-pybindings</tspan>
-<tspan x="715.0" dy="26.599999999999998">Python-visible objects and methods</tspan>
+<tspan x="715.0" dy="26.599999999999998">Common platform API method exposure</tspan>
 <tspan x="715.0" dy="26.599999999999998">Typed delegates / value conversion</tspan>
 </text>
 <polyline class="edge" points="390,397 480,397" />
