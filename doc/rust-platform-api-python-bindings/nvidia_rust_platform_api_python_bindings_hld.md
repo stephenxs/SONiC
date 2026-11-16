@@ -555,16 +555,16 @@ classDiagram
         <<Rust>>
         EEPROM and CMIS operations
     }
-    class SfpPythonWrapper {
+    class SfpPy {
         <<RustPyO3>>
         cached_xcvr_wrapper
         get_xcvr_api()
     }
-    SfpPythonWrapper --> RustProtocolPyHandle
+    SfpPy --> RustProtocolPyHandle
     RustProtocolPyHandle --> RustCmisProtocol
     style RustCmisProtocol fill:#DCFCE7,stroke:#15803D,color:#0F172A,stroke-width:2px
     style RustProtocolPyHandle fill:#DBEAFE,stroke:#2563EB,color:#0F172A,stroke-width:2px
-    style SfpPythonWrapper fill:#DBEAFE,stroke:#2563EB,color:#0F172A,stroke-width:2px
+    style SfpPy fill:#DBEAFE,stroke:#2563EB,color:#0F172A,stroke-width:2px
 ```
 
 The same direct-wrapper pattern covers SFF-8636, SFF-8436 and SFF-8472. Bind each family's supported methods, properties and nested EEPROM reader with compatible signatures, values, errors and state. All native-backed operations execute the Rust implementation; cache each protocol wrapper and its nested objects per native protocol generation. Full nested API exposure remains required for firmware/debug and other existing consumers.
