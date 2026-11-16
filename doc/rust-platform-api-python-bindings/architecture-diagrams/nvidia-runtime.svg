@@ -81,8 +81,8 @@
 </text>
 <rect x="690" y="715" width="590" height="125" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2" />
 <text x="985.0" y="770.15" text-anchor="middle" font-size="21">
-<tspan x="985.0" dy="0">NVIDIA specific platform API implementation</tspan>
-<tspan x="985.0" dy="29.4">(sonic_platform)</tspan>
+<tspan x="985.0" dy="0">NVIDIA Rust platform API implementation</tspan>
+<tspan x="985.0" dy="29.4">(mlnx-platform-api-rs)</tspan>
 </text>
 <polyline class="edge" points="630,777 690,777" />
 <polyline class="edge" points="985,840 985,910" />
