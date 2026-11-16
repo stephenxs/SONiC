@@ -94,7 +94,7 @@ The agreed zero-Python target is **no executable `.py` files in the replacement 
 
 The target binding surface is the complete Python interface of the Common platform API, including inherited defaults, nested objects and established unsupported-capability behavior. Appendix D tracks interfaces in the Vendor extension API still used by platform startup, BFB installation/reset, component-version reporting and `dpuctl`. Migrate those consumers before retiring their Vendor extension API exports. Native helper functions remain available to Rust consumers.
 
-CLI changes remain bounded by the platform-API-consuming commands: sfputil, psuutil, watchdogutil, fwutil, pcieutil, ssdutil, SED password commands, BMC session/password commands and techsupport, decode-syseeprom, and show platform summary. The intended result is no provider-language selection in these callers. Appendix C records proposed compatibility changes for retained Python applications. Long-term migration of their Python implementations to Rust is outside this HLD.
+Compatibility validation covers the platform-API-consuming commands: sfputil, psuutil, watchdogutil, fwutil, pcieutil, ssdutil, SED password commands, BMC session/password commands and techsupport, decode-syseeprom, and show platform summary. These commands use the standard Python platform API; the platform package encapsulates the implementation language. Appendix C records proposed application changes. Long-term migration of these commands to Rust is outside this HLD.
 
 Other vendors may retain their Python implementation and existing platform packages indefinitely. The deprecated platform-plugin mechanism is outside scope.
 
@@ -801,6 +801,8 @@ Rust and PyO3 implement platform API behavior, methods, signatures, conversions,
 ### Appendix C: Python application compatibility proposals
 
 #### C.1 Scope and existing decision sites
+
+The command list in Scope defines compatibility validation coverage. Validate compatible imports, signatures, results and exceptions for each command, and record any required application changes in this appendix. In particular, `fwutil` signature inspection remains supported through the bindings' `inspect.signature()` metadata.
 
 This appendix owns proposed changes to `sfputil` and other retained Python applications that use `isinstance()` to select behavior from concrete platform or transceiver classes. These application checks must not impose Python class-identity adapters or inheritance requirements on the main binding design. Find and validate application-level alternatives that preserve existing behavior. The applications remain Python; their migration to Rust is a separate effort.
 
