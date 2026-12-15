@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1050" viewBox="0 0 1440 1050" role="img" aria-labelledby="title desc">
+<title id="title">psuutil status — import and object initialization</title>
+<desc id="desc">Numbered arrows distinguish import-time class registration from later factory construction, native objects and Python-visible wrappers.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="#475569" />
+</marker>
+</defs>
+<style>text {font-family:Arial,Helvetica,sans-serif;fill:#0F172A;}.edge {fill:none;stroke:#475569;stroke-width:2;marker-end:url(#arrow);}</style>
+<rect width="1440" height="1050" fill="#F8FAFC" />
+<text x="720.0" y="37" text-anchor="middle" font-size="24" font-weight="700">
+<tspan x="720.0" dy="0">psuutil status — import and object initialization</tspan>
+</text>
+<rect x="30" y="75" width="1380" height="930" rx="22" fill="#E8EDF3" stroke="#94A3B8" stroke-width="1.5" />
+<text x="50" y="105" text-anchor="start" font-size="19" font-weight="700">
+<tspan x="50" dy="0">One psuutil CPython process</tspan>
+</text>
+<rect x="450" y="125" width="940" height="830" rx="22" fill="#E8EDF3" stroke="#94A3B8" stroke-width="1.5" />
+<text x="470" y="155" text-anchor="start" font-size="19" font-weight="700">
+<tspan x="470" dy="0">Compiled sonic_platform extension</tspan>
+</text>
+<rect x="50" y="160" width="340" height="110" rx="12" fill="#FEF3C7" stroke="#B45309" stroke-width="2" />
+<text x="220.0" y="207.29999999999998" text-anchor="middle" font-size="22">
+<tspan x="220.0" dy="0">psuutil status</tspan>
+<tspan x="220.0" dy="30.799999999999997">import sonic_platform</tspan>
+</text>
+<rect x="480" y="180" width="400" height="120" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2" />
+<text x="680.0" y="206.75" text-anchor="middle" font-size="19">
+<tspan x="680.0" dy="0">sonic-buildimage</tspan>
+<tspan x="680.0" dy="26.599999999999998">NVIDIA module entry</tspan>
+<tspan x="680.0" dy="26.599999999999998">Create NvidiaFactory</tspan>
+<tspan x="680.0" dy="26.599999999999998">Register object factory</tspan>
+</text>
+<rect x="960" y="180" width="400" height="120" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2" />
+<text x="1160.0" y="206.75" text-anchor="middle" font-size="19">
+<tspan x="1160.0" dy="0">sonic-platform-common</tspan>
+<tspan x="1160.0" dy="26.599999999999998">Shared binding install()</tspan>
+<tspan x="1160.0" dy="26.599999999999998">Store registered object factory</tspan>
+<tspan x="1160.0" dy="26.599999999999998">Install modules and types</tspan>
+</text>
+<polyline class="edge" points="390,215 480,215" />
+<text x="435" y="200" text-anchor="middle" font-size="15">
+<tspan x="435" dy="0">1. import</tspan>
+</text>
+<polyline class="edge" points="880,240 960,240" />
+<text x="920" y="225" text-anchor="middle" font-size="15">
+<tspan x="920" dy="0">2. install</tspan>
+</text>
+<rect x="960" y="355" width="400" height="110" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2" />
+<text x="1160.0" y="380.25" text-anchor="middle" font-size="17">
+<tspan x="1160.0" dy="0">sonic-buildimage</tspan>
+<tspan x="1160.0" dy="23.799999999999997">Register NVIDIA class hierarchy</tspan>
+<tspan x="1160.0" dy="23.799999999999997">Reuse common wrapper base types</tspan>
+<tspan x="1160.0" dy="23.799999999999997">ClassSpec supplies concrete metadata</tspan>
+</text>
+<polyline class="edge" points="1160,300 1160,355" />
+<text x="1225" y="335" text-anchor="middle" font-size="15">
+<tspan x="1225" dy="0">3. classes</tspan>
+</text>
+<rect x="50" y="535" width="340" height="110" rx="12" fill="#FEF3C7" stroke="#B45309" stroke-width="2" />
+<text x="220.0" y="583.0" text-anchor="middle" font-size="20">
+<tspan x="220.0" dy="0">Platform().get_chassis()</tspan>
+<tspan x="220.0" dy="28.0">from load_platform_chassis()</tspan>
+</text>
+<rect x="480" y="535" width="400" height="110" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2" />
+<text x="680.0" y="560.25" text-anchor="middle" font-size="17">
+<tspan x="680.0" dy="0">sonic-platform-common</tspan>
+<tspan x="680.0" dy="23.799999999999997">Shared Platform constructor</tspan>
+<tspan x="680.0" dy="23.799999999999997">Read registered object factory</tspan>
+<tspan x="680.0" dy="23.799999999999997">Call factory.chassis()</tspan>
+</text>
+<rect x="960" y="535" width="400" height="110" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2" />
+<text x="1160.0" y="560.25" text-anchor="middle" font-size="17">
+<tspan x="1160.0" dy="0">sonic-buildimage</tspan>
+<tspan x="1160.0" dy="23.799999999999997">NvidiaFactory adapter</tspan>
+<tspan x="1160.0" dy="23.799999999999997">ObjectFactory implementation</tspan>
+<tspan x="1160.0" dy="23.799999999999997">Invoke native open_objects()</tspan>
+</text>
+<polyline class="edge" points="220,270 220,535" />
+<text x="300" y="430" text-anchor="middle" font-size="15">
+<tspan x="300" dy="0">4. after import</tspan>
+</text>
+<polyline class="edge" points="390,590 480,590" />
+<polyline class="edge" points="880,590 960,590" />
+<text x="920" y="575" text-anchor="middle" font-size="15">
+<tspan x="920" dy="0">5. factory</tspan>
+</text>
+<polyline class="edge" points="1160,465 1160,535" />
+<text x="1220" y="502" text-anchor="middle" font-size="15">
+<tspan x="1220" dy="0">factory / types available</tspan>
+</text>
+<rect x="960" y="745" width="400" height="145" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2" />
+<text x="1160.0" y="782.5" text-anchor="middle" font-size="20.0">
+<tspan x="1160.0" dy="0">Native core constructs Chassis</tspan>
+<tspan x="1160.0" dy="28.0">Native object: Arc&lt;dyn PyObject&gt;</tspan>
+<tspan x="1160.0" dy="28.0">Common platform API + NVIDIA state</tspan>
+<tspan x="1160.0" dy="28.0">Child objects may be created lazily</tspan>
+</text>
+<polyline class="edge" points="1160,645 1160,745" />
+<text x="1225" y="700" text-anchor="middle" font-size="15">
+<tspan x="1225" dy="0">6. construct</tspan>
+</text>
+<rect x="480" y="745" width="400" height="145" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2" />
+<text x="680.0" y="770.9499999999999" text-anchor="middle" font-size="19">
+<tspan x="680.0" dy="0">sonic-platform-common</tspan>
+<tspan x="680.0" dy="26.599999999999998">Create Registry and chassis wrapper</tspan>
+<tspan x="680.0" dy="26.599999999999998">Handle retains native Arc + context</tspan>
+<tspan x="680.0" dy="26.599999999999998">Object key selects cached wrapper</tspan>
+<tspan x="680.0" dy="26.599999999999998">Platform.get_chassis() returns it</tspan>
+</text>
+<polyline class="edge" points="960,817 880,817" />
+<text x="920" y="802" text-anchor="middle" font-size="15">
+<tspan x="920" dy="0">7. wrap</tspan>
+</text>
+<rect x="50" y="745" width="340" height="145" rx="12" fill="#FEF3C7" stroke="#B45309" stroke-width="2" />
+<text x="220.0" y="784.25" text-anchor="middle" font-size="19">
+<tspan x="220.0" dy="0">Python-visible Chassis object</tspan>
+<tspan x="220.0" dy="26.599999999999998">get_all_psus() obtains Psu objects</tspan>
+<tspan x="220.0" dy="26.599999999999998">Collection conversion wraps them</tspan>
+<tspan x="220.0" dy="26.599999999999998">Reuse native / Python identities</tspan>
+</text>
+<polyline class="edge" points="480,817 390,817" />
+<text x="435" y="802" text-anchor="middle" font-size="15">
+<tspan x="435" dy="0">8. return</tspan>
+</text>
+<text x="720" y="1025" text-anchor="middle" font-size="19">
+<tspan x="720" dy="0">Numbers show initialization order; blue identifies Rust/PyO3 binding code.</tspan>
+</text>
+</svg>

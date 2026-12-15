@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1470" viewBox="0 0 1440 1470" role="img" aria-labelledby="title desc">
+<title id="title">Source ownership and build artifacts</title>
+<desc id="desc">Common and NVIDIA source crates are compiled and linked into one sonic_platform shared library inside the NVIDIA wheel. Matching wheel copies are installed on the host and in pmon. Blue represents PyO3 binding code, green native Rust implementation, and grey packaging and environments.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
+<style>text {font-family:Arial,Helvetica,sans-serif;fill:#0F172A;}.edge {fill:none;stroke:#475569;stroke-width:2;marker-end:url(#arrow);}</style>
+<rect width="1440" height="1470" fill="#F8FAFC"/>
+<text x="720.0" y="37" text-anchor="middle" font-size="24" font-weight="700"><tspan x="720.0" dy="0">Source ownership and build artifacts</tspan></text>
+<rect x="40" y="80" width="640" height="630" rx="22" fill="#E8EDF3" stroke="#94A3B8" stroke-width="1.5"/>
+<text x="60" y="110" text-anchor="start" font-size="19" font-weight="700"><tspan x="60" dy="0">sonic-platform-common</tspan></text>
+<rect x="760" y="80" width="640" height="630" rx="22" fill="#E8EDF3" stroke="#94A3B8" stroke-width="1.5"/>
+<text x="780" y="110" text-anchor="start" font-size="19" font-weight="700"><tspan x="780" dy="0">sonic-buildimage: platform/mellanox/</tspan></text>
+<rect x="60" y="145" width="600" height="205" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+<text x="360.0" y="185" text-anchor="middle" font-size="21"><tspan x="360.0" dy="0">platform-pybindings</tspan><tspan x="360.0" dy="29">Common platform API method exposure</tspan><tspan x="360.0" dy="29">ObjectFactory trait / Python-visible wrappers</tspan><tspan x="360.0" dy="29">Handle / Registry / object keys</tspan><tspan x="360.0" dy="29">Typed delegates / value conversion</tspan></text>
+<rect x="780" y="145" width="600" height="205" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+<text x="1080.0" y="185" text-anchor="middle" font-size="21"><tspan x="1080.0" dy="0">mlnx-platform-api-pyo3</tspan><tspan x="1080.0" dy="29">Vendor extension API exports</tspan><tspan x="1080.0" dy="29">NVIDIA module entry</tspan><tspan x="1080.0" dy="29">NvidiaFactory implementation</tspan><tspan x="1080.0" dy="29">Concrete-class registration</tspan></text>
+<rect x="60" y="420" width="600" height="180" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2"/>
+<text x="360.0" y="486.9" text-anchor="middle" font-size="22"><tspan x="360.0" dy="0">platform-base</tspan><tspan x="360.0" dy="30.799999999999997">Generated PyObject trait / PyVal</tspan><tspan x="360.0" dy="30.799999999999997">Common Rust platform API implementation</tspan></text>
+<rect x="780" y="420" width="600" height="180" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2"/>
+<text x="1080.0" y="486.9" text-anchor="middle" font-size="22"><tspan x="1080.0" dy="0">mlnx-platform-api-rs</tspan><tspan x="1080.0" dy="30.799999999999997">Native NVIDIA objects / vendor overrides</tspan><tspan x="1080.0" dy="30.799999999999997">ClassSpec: classes and constructors</tspan></text>
+<text x="360" y="665" text-anchor="middle" font-size="19"><tspan x="360" dy="0">Common contract + class policies + generator</tspan><tspan x="360" dy="26.599999999999998">select and generate Common platform API exports.</tspan></text>
+<rect x="780" y="625" width="600" height="60" rx="12" fill="#F1F5F9" stroke="#64748B" stroke-width="2"/>
+<text x="1080.0" y="662.35" text-anchor="middle" font-size="21"><tspan x="1080.0" dy="0">Packaging / image integration rules</tspan></text>
+<polyline class="edge" points="360,710 360,760 720,760 720,850"/>
+<polyline class="edge" style="marker-end:none" points="1080,710 1080,760 720,760"/>
+<text x="965" y="810" text-anchor="middle" font-size="20"><tspan x="965" dy="0">Compiled and linked into one extension</tspan></text>
+<rect x="40" y="850" width="1360" height="345" rx="22" fill="#E8EDF3" stroke="#94A3B8" stroke-width="1.5"/>
+<text x="60" y="880" text-anchor="start" font-size="19" font-weight="700"><tspan x="60" dy="0">NVIDIA wheel: mlnx_platform_api-&lt;version&gt;-&lt;python&gt;-&lt;abi&gt;-&lt;platform&gt;.whl</tspan></text>
+<rect x="60" y="910" width="1320" height="215" rx="22" fill="#E8EDF3" stroke="#94A3B8" stroke-width="1.5"/>
+<text x="80" y="940" text-anchor="start" font-size="19" font-weight="700"><tspan x="80" dy="0">sonic_platform.&lt;extension-suffix&gt;.so</tspan></text>
+<rect x="80" y="960" width="620" height="65" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+<text x="390.0" y="985" text-anchor="middle" font-size="19"><tspan x="390.0" dy="0">NVIDIA entry / Vendor extension API exports</tspan><tspan x="390.0" dy="25">NvidiaFactory / concrete-class registration</tspan></text>
+<rect x="740" y="960" width="620" height="65" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+<text x="1050.0" y="985" text-anchor="middle" font-size="19"><tspan x="1050.0" dy="0">Shared Common platform API method bindings</tspan><tspan x="1050.0" dy="25">Wrappers / delegates / conversions</tspan></text>
+<rect x="80" y="1045" width="1280" height="55" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2"/>
+<text x="720.0" y="1080.2" text-anchor="middle" font-size="22"><tspan x="720.0" dy="0">Common Rust implementation + NVIDIA Rust implementation</tspan></text>
+<text x="720" y="1165" text-anchor="middle" font-size="20"><tspan x="720" dy="0">Wheel metadata</tspan></text>
+<polyline class="edge" points="720,1195 720,1240 360,1240 360,1300"/>
+<polyline class="edge" points="720,1240 1080,1240 1080,1300"/>
+<text x="720" y="1278" text-anchor="middle" font-size="20"><tspan x="720" dy="0">Install a matching package in each environment</tspan></text>
+<rect x="160" y="1300" width="400" height="80" rx="12" fill="#F1F5F9" stroke="#64748B" stroke-width="2"/>
+<text x="360.0" y="1347.7" text-anchor="middle" font-size="22"><tspan x="360.0" dy="0">Host Python environment</tspan></text>
+<rect x="880" y="1300" width="400" height="80" rx="12" fill="#F1F5F9" stroke="#64748B" stroke-width="2"/>
+<text x="1080.0" y="1347.7" text-anchor="middle" font-size="22"><tspan x="1080.0" dy="0">pmon Python environment</tspan></text>
+<rect x="160" y="1410" width="280" height="40" rx="12" fill="#DCFCE7" stroke="#15803D" stroke-width="2"/>
+<text x="300.0" y="1435.95" text-anchor="middle" font-size="17"><tspan x="300.0" dy="0">Native Rust code</tspan></text>
+<rect x="580" y="1410" width="280" height="40" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+<text x="720.0" y="1435.95" text-anchor="middle" font-size="17"><tspan x="720.0" dy="0">PyO3 binding code</tspan></text>
+<rect x="1000" y="1410" width="280" height="40" rx="12" fill="#F1F5F9" stroke="#64748B" stroke-width="2"/>
+<text x="1140.0" y="1435.95" text-anchor="middle" font-size="17"><tspan x="1140.0" dy="0">Packaging / infrastructure</tspan></text>
+</svg>
